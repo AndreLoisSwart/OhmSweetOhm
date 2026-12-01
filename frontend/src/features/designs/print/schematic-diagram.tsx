@@ -55,11 +55,14 @@ interface Box {
 export function SchematicDiagram({
   design,
   stubs = [],
+  context = new Set(),
   maxWidthMm,
   maxHeightMm,
 }: {
   design: DesignDetail
   stubs?: Stub[]
+  /** Parts built in an earlier step, shown for where this step's wires go. */
+  context?: Set<number>
   maxWidthMm: number
   maxHeightMm: number
 }) {
@@ -202,12 +205,17 @@ export function SchematicDiagram({
       ))}
 
       {cards.map(({ placement, part, layout }) => (
-        <g key={placement.id} transform={`translate(${placement.x} ${placement.y})`}>
+        <g
+          key={placement.id}
+          transform={`translate(${placement.x} ${placement.y})`}
+          // Context (built in an earlier step): greyed, so the step's own parts stand out.
+          opacity={context.has(placement.id) ? 0.5 : 1}
+        >
           <rect
             width={layout.width}
             height={layout.height}
             rx={6}
-            fill="white"
+            fill={context.has(placement.id) ? 'oklch(0.95 0 0)' : 'white'}
             stroke="oklch(0.45 0 0)"
             strokeWidth={1.5}
             strokeDasharray={part.verified ? undefined : '5 3'}
@@ -221,6 +229,7 @@ export function SchematicDiagram({
           >
             {placement.ref}
             {placement.build_step != null ? ` · ${placement.build_step}` : ''}
+            {context.has(placement.id) ? ' (built)' : ''}
           </text>
           <text
             x={layout.width / 2}

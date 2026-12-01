@@ -150,6 +150,7 @@ function StepBlock({ step }: { step: SheetStep }) {
       <SchematicDiagram
         design={step.diagram}
         stubs={step.stubs}
+        context={step.context}
         maxWidthMm={PAGE_WIDTH_MM}
         maxHeightMm={110}
       />

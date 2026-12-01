@@ -22,11 +22,17 @@ describe('sheetSteps', () => {
     ])
   })
 
-  it('draws the step’s parts only, with stubs for other steps and for power', () => {
-    expect(two.diagram.placements.map((p) => p.ref)).toEqual(['bme', 'cap'])
-    expect(two.diagram.wires).toEqual([])
-    expect(two.stubs).toContainEqual({ key: 'bme.SDA', text: 'esp.GPIO21 (step 1)', power: false })
+  it('draws the step’s parts and the earlier parts they’re wired to, power as stubs', () => {
+    expect(two.diagram.placements.map((p) => p.ref)).toEqual(['esp', 'bme', 'cap'])
+    expect([...two.context]).toEqual([10])
+    expect(two.diagram.wires.map((w) => `${w.a} ${w.b}`)).toEqual([
+      'esp.GPIO21 bme.SDA',
+      'esp.GPIO22 bme.SCL',
+    ])
+    expect(two.stubs.some((s) => !s.power)).toBe(false)
     expect(two.stubs).toContainEqual({ key: 'bme.VIN', text: '3V3', power: true })
+    // Stubs go on the step's own parts, not on the context.
+    expect(two.stubs.some((s) => s.key.startsWith('esp.'))).toBe(false)
     // The board's wires belong to step 2, so step 1 shows none of them yet.
     expect(one.stubs).toEqual([])
   })

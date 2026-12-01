@@ -3,7 +3,7 @@
 // per board. Pure, so it can be tested; the page is print-page.tsx.
 import type { DesignDetail, PlacementOut, WireOut } from '@/api/generated/model'
 import { GRID } from '@/features/parts/card/layout'
-import { arrange } from '../canvas/arrange'
+import { arrange, SPACING } from '../canvas/arrange'
 import { buildSteps, type StepValue } from '../canvas/build-order'
 import { labelSize } from '../canvas/labels'
 import { netPower, netsByPin, partsById } from '../canvas/model'
@@ -30,8 +30,11 @@ export interface SheetStep {
   placements: PlacementOut[]
   /** The wires this step brings: a wire belongs to the later of its parts' steps. */
   wires: WireToTick[]
-  /** Its diagram: the step's parts, arranged, with the signal wires between them. */
+  /** Its diagram: the step's parts and the earlier parts they're wired to, arranged, with
+   * the step's signal wires between them. */
   diagram: DesignDetail
+  /** The earlier parts in the diagram, by placement id: drawn greyed. */
+  context: Set<number>
   /** Every other wire end on the step's parts: supply and ground, and other steps. */
   stubs: Stub[]
 }
@@ -94,15 +97,25 @@ export function sheetSteps(design: DesignDetail): SheetStep[] {
           a.here.localeCompare(b.here, undefined, { numeric: true }),
       )
 
+    // Context: the earlier parts this step's signal wires reach, drawn greyed so the step
+    // shows where its parts go. Only through a wire: other parts of their step stay out.
+    const context = new Set(
+      brought
+        .filter((w) => !inside(w) && !onPower(w.a))
+        .map((w) => (ids.has(w.a_placement_id) ? w.b_placement_id : w.a_placement_id)),
+    )
+    const shown = new Set([...ids, ...context])
+    const drawnHere = (w: WireOut) => shown.has(w.a_placement_id) && shown.has(w.b_placement_id)
+    // The step's wires among the parts shown (the context parts' own wires were built before).
+    const own = brought.filter(drawnHere)
+
+    // Stubs, on this step's parts only: supply and ground, and any signal wire whose far
+    // end isn't shown (none, while every earlier part reached is brought in).
     const stubs = new Map<string, Stub>()
     const stub = (key: string, text: string, isPower: boolean) =>
       stubs.set(`${key}\0${text}`, { key, text, power: isPower })
-    for (const w of design.wires) {
-      if (!ids.has(w.a_placement_id) && !ids.has(w.b_placement_id)) continue
-      const both = inside(w)
-      if (both && !onPower(w.a)) continue
-      // Wires to later steps aren't built yet: that step shows them.
-      if (!both && !brought.includes(w)) continue
+    for (const w of brought) {
+      if (drawnHere(w) && !onPower(w.a)) continue
       for (const [key, id, other, otherId] of [
         [w.a, w.a_placement_id, w.b, w.b_placement_id],
         [w.b, w.b_placement_id, w.a, w.a_placement_id],
@@ -112,18 +125,24 @@ export function sheetSteps(design: DesignDetail): SheetStep[] {
         else stub(key, `${other} (${stepName(stepOf.get(otherId)!)})`, false)
       }
     }
-    // The diagram: arranged on the step's own wires; only its signal wires are drawn.
-    const own = { ...design, placements, wires: design.wires.filter(inside) }
-    // Facing parts both carry stubs into the gap between them: leave room for two labels.
+
+    // The diagram: arranged on its own wires; only signal wires are drawn. Facing parts may
+    // both carry stubs into the gap between them: leave room for two labels.
+    const shownPlacements = design.placements.filter((p) => shown.has(p.id))
+    const layoutInput = { ...design, placements: shownPlacements, wires: own }
     const widest = Math.max(0, ...[...stubs.values()].map((s) => labelSize(s.text).width))
-    const at = arrange(own, undefined, Math.max(120, snap(2 * (STUB_LENGTH + widest) + 40)))
+    const room = snap(2 * (STUB_LENGTH + widest) + 40)
+    const at = arrange(layoutInput, undefined, {
+      part: Math.max(SPACING.part, room),
+      board: Math.max(SPACING.board, room),
+    })
     const diagram: DesignDetail = {
-      ...own,
-      placements: placements.map((p) => ({ ...p, ...at.get(p.id) })),
-      wires: own.wires.filter((w) => !onPower(w.a)),
+      ...layoutInput,
+      placements: shownPlacements.map((p) => ({ ...p, ...at.get(p.id) })),
+      wires: own.filter((w) => !onPower(w.a)),
     }
 
-    return { title, placements, wires, diagram, stubs: [...stubs.values()] }
+    return { title, placements, wires, diagram, context, stubs: [...stubs.values()] }
   })
 }
 

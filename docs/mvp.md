@@ -104,6 +104,7 @@ Packaging and the canvas are the riskiest parts, so they come first.
 
 25. **Arrange.** Lay the parts out round the board: our own layout (not ELK), supply and ground left out, the board anchored, parts turned to face it, power-only parts beside a host, build step as tie-break; the whole design or the selection, as one undo step.
 26. **Wiring build sheet.** An overview at the saved positions with a pin map per board, then each build step with its parts, a wire checklist and its own arranged diagram, wires to other steps and supply/ground as labelled stubs.
+    - After first use (2026-12-01): set clearances round every card (wider round boards), a crowded side wrapping round the board's corners, and the earlier parts a step is wired to shown greyed in its diagram.
     - Later, to review after use: an arranged overview instead of the saved positions; stubs on a pin that also has a drawn wire sit over that wire.
 
 ## Out of scope for phase 1

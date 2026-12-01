@@ -4,7 +4,7 @@ import type { CanvasPart, DesignDetail, PartKind, WireOut } from '@/api/generate
 import type { Rotation } from '@/features/parts/card/layout'
 import { BME280, ESP32_DEVKIT_V1, type Part } from '@/features/parts/card/sample-parts'
 
-const canvasPart = (id: number, part: Part, kind: PartKind): CanvasPart => ({
+export const canvasPart = (id: number, part: Part, kind: PartKind): CanvasPart => ({
   id,
   name: part.name,
   kind,
@@ -31,7 +31,7 @@ const CAP: Part = {
   ],
 } as unknown as Part
 
-const LED: Part = {
+export const LED: Part = {
   name: 'LED',
   pins: [
     { name: 'A', kind: 'gpio', side: 'left', position: 0, functions: [], flags: [] },
@@ -40,7 +40,7 @@ const LED: Part = {
 } as unknown as Part
 
 let wireId = 1
-const wire = (a: string, b: string, ids: Record<string, number>): WireOut => ({
+export const wire = (a: string, b: string, ids: Record<string, number>): WireOut => ({
   id: wireId++,
   a,
   b,
@@ -101,4 +101,30 @@ export function station(bmeRotation: Rotation = 0): DesignDetail {
       { name: 'SCL', pins: ['esp.GPIO22', 'bme.SCL'] },
     ],
   } as unknown as DesignDetail
+}
+
+/** An ESP32 with eight LEDs on the GPIOs down its right side: too many for that side. */
+export function crowded(): DesignDetail {
+  const gpios = ['GPIO23', 'GPIO22', 'GPIO1', 'GPIO3', 'GPIO21', 'GPIO19', 'GPIO18', 'GPIO5']
+  const ids: Record<string, number> = { esp: 10 }
+  gpios.forEach((_, i) => (ids[`led${i + 1}`] = 20 + i))
+  return {
+    ...station(),
+    parts: [canvasPart(1, ESP32_DEVKIT_V1, 'board'), canvasPart(4, LED, 'actuator')],
+    placements: [
+      { id: 10, ref: 'esp', part_id: 1, x: 0, y: 0, rotation: 0, note: '', build_step: 1 },
+      ...gpios.map((_, i) => ({
+        id: 20 + i,
+        ref: `led${i + 1}`,
+        part_id: 4,
+        x: 0,
+        y: 0,
+        rotation: 0 as const,
+        note: '',
+        build_step: 2,
+      })),
+    ],
+    wires: gpios.map((g, i) => wire(`esp.${g}`, `led${i + 1}.A`, ids)),
+    nets: gpios.map((g, i) => ({ name: g, pins: [`esp.${g}`, `led${i + 1}.A`] })),
+  } as DesignDetail
 }
