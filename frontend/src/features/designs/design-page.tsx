@@ -7,7 +7,9 @@ import {
   ListChecks,
   Package,
   Play,
+  Printer,
   Info,
+  LayoutGrid,
   Library,
   ListOrdered,
   MoreHorizontal,
@@ -110,6 +112,9 @@ function DesignEditor({ design }: { design: DesignDetail }) {
   }, [pendingSelect, nodes.length, setNodes, setParams])
 
   const selectedNode = nodes.find((n) => n.selected)
+  const selectedNodes = nodes.filter((n) => n.selected)
+  // Two or more parts selected: Arrange works on just those.
+  const arrangeSelected = selectedNodes.length >= 2
   const placement = design.placements.find((p) => String(p.id) === selectedNode?.id)
   const selectedEdge = edges.find((e) => e.selected)
   const wire = design.wires.find((w) => String(w.id) === selectedEdge?.id)
@@ -193,6 +198,28 @@ function DesignEditor({ design }: { design: DesignDetail }) {
                 <Button
                   variant="ghost"
                   size="icon-sm"
+                  aria-label={arrangeSelected ? 'Arrange selected parts' : 'Arrange'}
+                  title={
+                    arrangeSelected
+                      ? 'Arrange the selected parts round their board'
+                      : 'Arrange: lay the parts out round the board'
+                  }
+                  disabled={design.placements.length < 2}
+                  onClick={() =>
+                    quietly(
+                      actions.arrange(
+                        arrangeSelected
+                          ? new Set(selectedNodes.map((n) => Number(n.id)))
+                          : undefined,
+                      ),
+                    )
+                  }
+                >
+                  <LayoutGrid />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
                   aria-label="Undo"
                   title="Undo (Ctrl+Z)"
                   disabled={!actions.canUndo}
@@ -222,6 +249,10 @@ function DesignEditor({ design }: { design: DesignDetail }) {
                 <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
                   <History />
                   History
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => navigate(`/designs/${design.id}/print`)}>
+                  <Printer />
+                  Print build sheet
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setPinMapOpen(true)}>
                   <FileCode />

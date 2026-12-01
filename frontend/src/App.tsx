@@ -14,6 +14,7 @@ const PartDetailPage = page(() => import('@/features/parts/part-detail-page'), '
 const DesignPage = page(() => import('@/features/designs/design-page'), 'DesignPage')
 const LayoutPage = page(() => import('@/features/layouts/layout-page'), 'LayoutPage')
 const PrintPage = page(() => import('@/features/layouts/print/print-page'), 'PrintPage')
+const DesignPrintPage = page(() => import('@/features/designs/print/print-page'), 'DesignPrintPage')
 const SettingsPage = page(() => import('@/features/settings/settings-page'), 'SettingsPage')
 
 export default function App() {
@@ -25,6 +26,14 @@ export default function App() {
         element={
           <Suspense>
             <PrintPage />
+          </Suspense>
+        }
+      />
+      <Route
+        path="designs/:id/print"
+        element={
+          <Suspense>
+            <DesignPrintPage />
           </Suspense>
         }
       />

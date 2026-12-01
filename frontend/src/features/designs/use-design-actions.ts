@@ -23,6 +23,7 @@ import type {
   WireIn,
   WireUpdate,
 } from '@/api/generated/model'
+import { arrange } from './canvas/arrange'
 import { snapshotOf } from './canvas/model'
 
 /** How many steps undo remembers in an editing session. */
@@ -104,6 +105,7 @@ export function useDesignActions(designId: number) {
       removeWire: (wireId: number) => removeWire.mutateAsync({ designId, wireId }),
       setBuildOrder: (steps: PartStep[]) =>
         setBuildOrder.mutateAsync({ designId, data: { steps } }),
+      applyLayout: (data: Snapshot) => applyLayout.mutateAsync({ designId, data }),
     }
     type Raw = typeof raw
 
@@ -121,6 +123,18 @@ export function useDesignActions(designId: number) {
       /** Build steps by ref (null: not ordered); parts not named keep theirs. */
       setBuildOrder: (...args: Parameters<Raw['setBuildOrder']>) =>
         step(() => raw.setBuildOrder(...args)),
+      /** Arrange (canvas/arrange.ts) the whole design, or only `only`: one request, one undo step. */
+      arrange: (only?: Set<number>) => {
+        const design = current()
+        if (!design) return Promise.resolve()
+        const at = arrange(design, only)
+        const snapshot = snapshotOf(design)
+        snapshot.placements = snapshot.placements.map((p, i) => ({
+          ...p,
+          ...at.get(design.placements[i].id),
+        }))
+        return step(() => raw.applyLayout(snapshot))
+      },
       /** Several changes as one undo step, e.g. deleting a selection. */
       together: (run: (actions: Raw) => Promise<unknown>) => step(() => run(raw)),
       restore: (revisionId: number) =>

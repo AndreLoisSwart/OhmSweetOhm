@@ -14,6 +14,7 @@
 |---|---|---|
 | `/` | Designs | List of designs, most recently changed first: name, part count, check summary (error/warning counts), Shelf-help project link marker. New design button. Filter by tag |
 | `/designs/:id` | Design | The canvas (below), with the name editable in the header |
+| `/designs/:id/print` | Wiring build sheet | The design's overview and pin map, then a block per build step, for A4, outside the app's frame (step 26; see Design page) |
 | `/designs/:id/layouts/:layoutId` | Board layout | The design's parts on a protoboard (step 16; see Layout page below) |
 | `/designs/:id/layouts/:layoutId/print` | Build sheet | Two A4 pages to print (copper side, then component side), outside the app's frame (step 19; see Layout page below) |
 | `/parts` | Parts | The library: search, filter by kind and tag, an "Unverified" filter. Rows show name, kind, logic voltage, pin count and the unverified badge. **New part** opens a dialog (name, kind, logic voltage) and goes to the new part's page, as Shelf-help's New item does. **Starter parts** lists the 21 starter modules, ticks the ones already in the library, and adds the rest (unverified), then shows the Unverified filter |
@@ -80,6 +81,17 @@ The design page has four areas around the canvas:
   - **Numbering:** the bar's **Number parts** shows every part and lets you click them in build order: each click starts the next step, Shift-click adds the part to the step just made. **Suggest** sets the suggested order, **Clear** takes every part out of the order, **Done** goes back to stepping. Each change is saved, and is one undo step.
   - With no part ordered yet, the bar says so and offers Number parts and Suggest.
   - Logic in `canvas/build-order.ts`; the state is `use-build-order.ts` and the bar `build-order-bar.tsx`.
+- **Arrange** (step 25, 2026-12-01): the header's Arrange button lays the parts out round the board, as one undo step (one `PUT /layout`). With two or more parts selected it arranges only those, round their own anchor, keeping clear of the rest. Rules (`canvas/arrange.ts`, pure and tested):
+  - The **anchor** (the board with the most signal wires; else the busiest part) stays where it is, as it is.
+  - **Supply and ground wires don't shape the layout**; only signal wires do (unless a design has nothing else).
+  - A part wired to the anchor goes on the **side** where most of its wires land on it, **turned** so its wired pins face the anchor (a tie keeps its rotation), and parts on a side are ordered by the anchor pins they use, packed 40 px apart and 120 px out.
+  - A part wired only to other parts goes **beyond the part it hangs off** (the neighbour one step nearer the anchor it shares most wires with).
+  - A part with **only supply and ground wires** (a decoupling capacitor) hangs off a **host**: a part in the same build step first, then the one it's wired to most, then the one sharing most of its nets.
+  - Groups not joined to the anchor's are laid out on their own and set to its right; parts with nothing to hang off go in **rows below**. Build step breaks ties throughout. Everything lands on the grid.
+- **Print build sheet** (step 26, 2026-12-01; ⋯ menu, `/designs/:id/print`): a wiring sheet for A4, in fixed print colours (never the dark theme), drawn as SVG and scaled to fit (`print/`).
+  - **Overview:** the whole design at its saved positions, the parts list in build order (unverified pinouts marked), and a **pin map** per board: each wired pin, its code name, net and where it goes.
+  - **A block per build step** (or one "All parts" block with no build order; parts with no step last): its parts, its **wires to tick off** (a wire belongs to the later of its parts' steps, as when stepping; this step's end first, "(step 1)" for the other end's step), and a **diagram of just its parts**, laid out by Arrange with a gap wide enough for the labels. Other parts aren't drawn: a wire to an earlier step is a short **stub** labelled with the far pin and its step, and supply and ground wires are stubs labelled with the net (rounded, bold). Signal wires between the step's own parts are drawn.
+  - Logic in `print/sheet.ts` (tested); the drawing is `print/schematic-diagram.tsx`.
 - **Who supplies what:** a highlighted rail is described in the Inspector by its supply and loads ("3V3 (3.3 V) — Supplied by esp.3V3 · feeds bme.VIN, oled.VCC"; a rail with loads and no supply says so). In a part's pin list, power pins add "feeds …" or "from …".
 - **Checks bar** (step 5): under the canvas, a line with the error, warning and note counts (or "No problems found"); it opens into the results, errors first. Selecting one highlights the pins it's about and the rest of their net, and shows the net in the Inspector. The designs list shows each design's counts.
 - **Tried on a real tablet (2026-11-07):** placing parts, wiring, removing wires, pan and zoom all work.

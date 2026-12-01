@@ -100,6 +100,12 @@ Packaging and the canvas are the riskiest parts, so they come first.
 23. **Path between two pins.** Shift-click two pins or holes to light the copper path between them, red when it's a short; `touches` on jumpers and traces from the API, and a tested `board/path.ts`.
 24. **Board build order.** The design's build order stepped through on the board: a derived step for jumpers, traces and connectors, step 0 for cuts and stripboard links, and the schematic's bar. Stepping only.
 
+**Then: Arrange and the wiring build sheet** (decided 2026-12-01; details in `pages.md`, Design page). Frontend only: no API or schema change.
+
+25. **Arrange.** Lay the parts out round the board: our own layout (not ELK), supply and ground left out, the board anchored, parts turned to face it, power-only parts beside a host, build step as tie-break; the whole design or the selection, as one undo step.
+26. **Wiring build sheet.** An overview at the saved positions with a pin map per board, then each build step with its parts, a wire checklist and its own arranged diagram, wires to other steps and supply/ground as labelled stubs.
+    - Later, to review after use: an arranged overview instead of the saved positions; stubs on a pin that also has a drawn wire sit over that wire.
+
 ## Out of scope for phase 1
 
 - Simulation, Wokwi export and firmware generation (see `future-enhancements.md`; firmware support is planned as steps 10–13 above)

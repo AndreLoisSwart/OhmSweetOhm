@@ -7,7 +7,7 @@ import type { BuildSheetOut } from '@/api/generated/model'
 import { DetailSkeleton } from '@/components/loading'
 import { NotFound } from '@/components/not-found'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { Block, Sheet, Tick } from '@/components/print-sheet'
 import { BoardPrint, MAX_NUMBERED_CUTS } from './board-print'
 
 function download(name: string, svg: SVGSVGElement | null) {
@@ -29,19 +29,6 @@ const slug = (text: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
 
-function Block({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="break-inside-avoid">
-      <h2 className="mb-0.5 border-b border-black/30 text-[9pt] font-bold">{title}</h2>
-      {children}
-    </section>
-  )
-}
-
-const Tick = () => (
-  <span className="mr-1 inline-block size-[2.6mm] border border-black align-[-0.4mm]" />
-)
-
 /** A drawing with its list beside it (below it when the board is too wide). */
 function Figure({
   title,
@@ -60,21 +47,6 @@ function Figure({
         <div className="min-w-[55mm] flex-1 space-y-2">{children}</div>
       </div>
     </section>
-  )
-}
-
-/** One A4 sheet: on screen a white page, in print a page of its own. */
-function Sheet({ children, next }: { children: ReactNode; next?: boolean }) {
-  return (
-    <article
-      className={cn(
-        'mx-auto my-4 box-border w-[210mm] bg-white p-[10mm] text-[8pt] leading-snug text-black shadow-lg print:m-0 print:w-auto print:p-0 print:shadow-none',
-        next && 'print:break-before-page',
-      )}
-      style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }}
-    >
-      {children}
-    </article>
   )
 }
 
