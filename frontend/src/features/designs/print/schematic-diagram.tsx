@@ -204,55 +204,59 @@ export function SchematicDiagram({
         </g>
       ))}
 
-      {cards.map(({ placement, part, layout }) => (
-        <g
-          key={placement.id}
-          transform={`translate(${placement.x} ${placement.y})`}
-          // Context (built in an earlier step): greyed, so the step's own parts stand out.
-          opacity={context.has(placement.id) ? 0.5 : 1}
-        >
-          <rect
-            width={layout.width}
-            height={layout.height}
-            rx={6}
-            fill={context.has(placement.id) ? 'oklch(0.95 0 0)' : 'white'}
-            stroke="oklch(0.45 0 0)"
-            strokeWidth={1.5}
-            strokeDasharray={part.verified ? undefined : '5 3'}
-          />
-          <text
-            x={layout.width / 2}
-            y={layout.headerTop + 17}
-            fontSize={12}
-            fontWeight={700}
-            textAnchor="middle"
+      {cards.map(({ placement, part, layout }) => {
+        // Context (built in an earlier step) is greyed so the step's own parts stand out;
+        // a board isn't, since the step's wires all land on it.
+        const faded = context.has(placement.id) && part.kind !== 'board'
+        return (
+          <g
+            key={placement.id}
+            transform={`translate(${placement.x} ${placement.y})`}
+            opacity={faded ? 0.5 : 1}
           >
-            {placement.ref}
-            {placement.build_step != null ? ` · ${placement.build_step}` : ''}
-            {context.has(placement.id) ? ' (built)' : ''}
-          </text>
-          <text
-            x={layout.width / 2}
-            y={layout.headerTop + 30}
-            fontSize={9}
-            fill="oklch(0.45 0 0)"
-            textAnchor="middle"
-            fontFamily="system-ui, sans-serif"
-          >
-            {clip(part.name, layout.width - 12, 5.2)}
-          </text>
-          {layout.slots.map((slot) => (
-            <PinMark
-              key={slot.pin.name}
-              name={slot.pin.name}
-              kind={slot.pin.kind}
-              side={slot.side}
-              x={slot.x}
-              y={slot.y}
+            <rect
+              width={layout.width}
+              height={layout.height}
+              rx={6}
+              fill={faded ? 'oklch(0.95 0 0)' : 'white'}
+              stroke="oklch(0.45 0 0)"
+              strokeWidth={1.5}
+              strokeDasharray={part.verified ? undefined : '5 3'}
             />
-          ))}
-        </g>
-      ))}
+            <text
+              x={layout.width / 2}
+              y={layout.headerTop + 17}
+              fontSize={12}
+              fontWeight={700}
+              textAnchor="middle"
+            >
+              {placement.ref}
+              {placement.build_step != null ? ` · ${placement.build_step}` : ''}
+              {context.has(placement.id) ? ' (built)' : ''}
+            </text>
+            <text
+              x={layout.width / 2}
+              y={layout.headerTop + 30}
+              fontSize={9}
+              fill="oklch(0.45 0 0)"
+              textAnchor="middle"
+              fontFamily="system-ui, sans-serif"
+            >
+              {clip(part.name, layout.width - 12, 5.2)}
+            </text>
+            {layout.slots.map((slot) => (
+              <PinMark
+                key={slot.pin.name}
+                name={slot.pin.name}
+                kind={slot.pin.kind}
+                side={slot.side}
+                x={slot.x}
+                y={slot.y}
+              />
+            ))}
+          </g>
+        )
+      })}
     </svg>
   )
 }

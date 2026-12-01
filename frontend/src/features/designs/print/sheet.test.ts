@@ -22,19 +22,40 @@ describe('sheetSteps', () => {
     ])
   })
 
-  it('draws the step’s parts and the earlier parts they’re wired to, power as stubs', () => {
+  it('draws the step’s parts and the earlier parts they’re wired to, with every wire between them', () => {
     expect(two.diagram.placements.map((p) => p.ref)).toEqual(['esp', 'bme', 'cap'])
     expect([...two.context]).toEqual([10])
     expect(two.diagram.wires.map((w) => `${w.a} ${w.b}`)).toEqual([
       'esp.GPIO21 bme.SDA',
       'esp.GPIO22 bme.SCL',
+      'esp.3V3 bme.VIN',
+      'esp.GND bme.GND',
+      'cap.P esp.3V3',
+      'cap.N esp.GND',
     ])
-    expect(two.stubs.some((s) => !s.power)).toBe(false)
-    expect(two.stubs).toContainEqual({ key: 'bme.VIN', text: '3V3', power: true })
-    // Stubs go on the step's own parts, not on the context.
-    expect(two.stubs.some((s) => s.key.startsWith('esp.'))).toBe(false)
+    // Nothing leads anywhere not shown, so no stubs.
+    expect(two.stubs).toEqual([])
     // The board's wires belong to step 2, so step 1 shows none of them yet.
     expect(one.stubs).toEqual([])
+  })
+
+  it('stubs a supply or ground wire that leads to a part not shown, with the net', () => {
+    // The LED is built in step 1 and only reached by a ground wire: not brought in.
+    const design = station()
+    design.placements.find((p) => p.ref === 'led')!.build_step = 1
+    const led = design.placements.find((p) => p.ref === 'led')!.id
+    design.wires.push({
+      ...design.wires[0],
+      id: 99,
+      a: 'cap.N',
+      b: 'led.K',
+      a_placement_id: 12,
+      b_placement_id: led,
+    })
+    design.nets.find((n) => n.name === 'GND')!.pins.push('led.K')
+    const step = sheetSteps(design)[1]
+    expect(step.diagram.placements.map((p) => p.ref)).not.toContain('led')
+    expect(step.stubs).toEqual([{ key: 'cap.N', text: 'GND', power: true }])
   })
 })
 

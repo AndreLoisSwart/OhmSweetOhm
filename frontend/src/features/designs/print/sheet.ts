@@ -33,7 +33,7 @@ export interface SheetStep {
   /** Its diagram: the step's parts and the earlier parts they're wired to, arranged, with
    * the step's signal wires between them. */
   diagram: DesignDetail
-  /** The earlier parts in the diagram, by placement id: drawn greyed. */
+  /** The earlier parts in the diagram, by placement id: labelled built, greyed unless boards. */
   context: Set<number>
   /** Every other wire end on the step's parts: supply and ground, and other steps. */
   stubs: Stub[]
@@ -109,13 +109,14 @@ export function sheetSteps(design: DesignDetail): SheetStep[] {
     // The step's wires among the parts shown (the context parts' own wires were built before).
     const own = brought.filter(drawnHere)
 
-    // Stubs, on this step's parts only: supply and ground, and any signal wire whose far
-    // end isn't shown (none, while every earlier part reached is brought in).
+    // Every wire of this step between two parts shown is drawn, supply and ground too. A
+    // wire whose far end isn't shown becomes a stub on this step's part: labelled with the
+    // net for supply and ground (it leads on elsewhere), else with the far pin.
     const stubs = new Map<string, Stub>()
     const stub = (key: string, text: string, isPower: boolean) =>
       stubs.set(`${key}\0${text}`, { key, text, power: isPower })
     for (const w of brought) {
-      if (drawnHere(w) && !onPower(w.a)) continue
+      if (drawnHere(w)) continue
       for (const [key, id, other, otherId] of [
         [w.a, w.a_placement_id, w.b, w.b_placement_id],
         [w.b, w.b_placement_id, w.a, w.a_placement_id],
@@ -126,8 +127,8 @@ export function sheetSteps(design: DesignDetail): SheetStep[] {
       }
     }
 
-    // The diagram: arranged on its own wires; only signal wires are drawn. Facing parts may
-    // both carry stubs into the gap between them: leave room for two labels.
+    // The diagram: arranged on its own wires. Facing parts may both carry stubs into the
+    // gap between them: leave room for two labels.
     const shownPlacements = design.placements.filter((p) => shown.has(p.id))
     const layoutInput = { ...design, placements: shownPlacements, wires: own }
     const widest = Math.max(0, ...[...stubs.values()].map((s) => labelSize(s.text).width))
@@ -139,7 +140,7 @@ export function sheetSteps(design: DesignDetail): SheetStep[] {
     const diagram: DesignDetail = {
       ...layoutInput,
       placements: shownPlacements.map((p) => ({ ...p, ...at.get(p.id) })),
-      wires: own.filter((w) => !onPower(w.a)),
+      wires: own,
     }
 
     return { title, placements, wires, diagram, context, stubs: [...stubs.values()] }
