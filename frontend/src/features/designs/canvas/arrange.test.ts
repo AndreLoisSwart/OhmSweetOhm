@@ -81,6 +81,29 @@ describe('arrange', () => {
     expect(cap.x - (bme.x + bme.width)).toBeGreaterThanOrEqual(SPACING.part)
   })
 
+  it('keeps extra room asked for on a card’s side, on that side alone', () => {
+    const design = station()
+    const plain = arrange(design)
+    const at = arrange(design, undefined, {
+      room: (p) => (p.ref === 'bme' ? { left: 0, right: 200, top: 0, bottom: 0 } : undefined),
+    })
+    const esp = rectOf(design, 10, at.get(10)!)
+    const bme = rectOf(design, 11, at.get(11)!)
+    const cap = rectOf(design, 12, at.get(12)!)
+    expect(cap.x - (bme.x + bme.width)).toBeGreaterThanOrEqual(200 + SPACING.part)
+    // Its other sides keep the usual clearance.
+    expect(bme.x - (esp.x + esp.width)).toBe(plain.get(11)!.x - (esp.x + esp.width))
+  })
+
+  it('lets supply wires shape the layout when asked', () => {
+    // The capacitor is wired only to the board's 3V3 and GND: it hangs off the board itself
+    // rather than beyond the sensor.
+    const design = station()
+    const at = arrange(design, undefined, { shapeByPower: true })
+    const bme = rectOf(design, 11, at.get(11)!)
+    expect(at.get(12)!.x).toBeLessThan(bme.x + bme.width)
+  })
+
   it('wraps a crowded side round the board’s corners, in order', () => {
     const design = crowded()
     const at = arrange(design)

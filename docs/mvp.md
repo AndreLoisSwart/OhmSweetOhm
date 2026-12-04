@@ -104,8 +104,8 @@ Packaging and the canvas are the riskiest parts, so they come first.
 
 25. **Arrange.** Lay the parts out round the board: our own layout (not ELK), supply and ground left out, the board anchored, parts turned to face it, power-only parts beside a host, build step as tie-break; the whole design or the selection, as one undo step.
 26. **Wiring build sheet.** An overview at the saved positions with a pin map per board, then each build step with its parts, a wire checklist and its own arranged diagram, wires to other steps and supply/ground as labelled stubs.
-    - After first use (2026-12-01): set clearances round every card (wider round boards), a crowded side wrapping round the board's corners, and the earlier parts a step is wired to shown in its diagram (greyed unless boards), with the step's supply and ground wires between parts shown drawn, and stubs only where a net leads to a part not shown. Later (2026-12-04): a supply or ground net drawn in a step that also reaches other steps gets one stub saying which steps, so it doesn't look like a closed loop.
-    - Later, to review after use: an arranged overview instead of the saved positions; stubs on a pin that also has a drawn wire sit over that wire.
+    - After first use (2026-12-01): set clearances round every card (wider round boards), a crowded side wrapping round the board's corners, and the earlier parts a step is wired to shown in its diagram (greyed unless boards), with the step's supply and ground wires between parts shown drawn, and stubs only where a net leads to a part not shown. Later (2026-12-04): each step arranged on all its own wires (supply and ground too) with stub room only on sides with stubs, and a supply or ground net that reaches parts not shown teed off its wire, cut and labelled with where it goes (a port), so a step doesn't look like a closed loop.
+    - Later, to review after use: an arranged overview instead of the saved positions; stubs on a pin that also has a drawn wire still sit over that wire (the pin now gets room for the wire's label beside the stub's).
 
 ## Out of scope for phase 1
 

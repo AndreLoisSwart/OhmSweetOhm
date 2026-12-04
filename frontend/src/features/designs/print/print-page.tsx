@@ -18,8 +18,8 @@ const PAGE_WIDTH_MM = 190
 /**
  * The schematic build sheet (docs/pages.md, Design build sheet): the whole design at its
  * saved positions with a pin map per board, then each build step on its own: its parts,
- * the wires it brings to tick off, and a diagram of just its parts, arranged, with the
- * wires to other steps and the supply and ground as labelled stubs.
+ * the wires it brings to tick off, and a diagram of just its parts, arranged, with wires to
+ * parts not shown as labelled stubs and supply and ground nets that lead on as ports.
  */
 export function DesignPrintPage() {
   const designId = Number(useParams().id)
@@ -150,6 +150,7 @@ function StepBlock({ step }: { step: SheetStep }) {
       <SchematicDiagram
         design={step.diagram}
         stubs={step.stubs}
+        ports={step.ports}
         context={step.context}
         maxWidthMm={PAGE_WIDTH_MM}
         maxHeightMm={110}

@@ -5,7 +5,8 @@ import { layoutCard, pinColorGroup, type Rotation } from '@/features/parts/card/
 import { labelSize, placeLabels } from '../canvas/labels'
 import { partsById, routeInput } from '../canvas/model'
 import { type Point, roundedPath, route } from '../canvas/routing'
-import { STUB_LENGTH, type Stub } from './sheet'
+import { placePorts } from './ports'
+import { type Port, STUB_LENGTH, type Stub } from './sheet'
 
 const PX_PER_MM = 96 / 25.4
 const MARGIN = 12
@@ -55,12 +56,15 @@ interface Box {
 export function SchematicDiagram({
   design,
   stubs = [],
+  ports = [],
   context = new Set(),
   maxWidthMm,
   maxHeightMm,
 }: {
   design: DesignDetail
   stubs?: Stub[]
+  /** Supply and ground nets that lead on to parts not shown: teed off and cut. */
+  ports?: Port[]
   /** Parts built in an earlier step, shown for where this step's wires go. */
   context?: Set<number>
   maxWidthMm: number
@@ -74,12 +78,6 @@ export function SchematicDiagram({
   })
   const { cards: rects, wires } = routeInput(design)
   const { routes, junctions } = route(rects, wires)
-  const labels = placeLabels(
-    routes,
-    design.wires.filter((w) => w.label).map((w) => ({ id: String(w.id), text: w.label })),
-    rects,
-  )
-
   // Stubs: one per pin, its texts joined.
   const byPin = new Map<string, { texts: string[]; power: boolean }>()
   for (const s of stubs) {
@@ -109,13 +107,33 @@ export function SchematicDiagram({
     }),
   )
 
+  // Wire labels keep off the cards and the stubs' labels.
+  const labels = placeLabels(
+    routes,
+    design.wires.filter((w) => w.label).map((w) => ({ id: String(w.id), text: w.label })),
+    [...rects, ...drawnStubs.map((s) => s.box)],
+  )
+
+  // Ports: placed last, clear of the cards, the wire labels and the stubs.
+  const wireLabelBoxes = design.wires.flatMap((w) => {
+    const at = labels.get(String(w.id))
+    if (!w.label || !at) return []
+    const { width: lw, height: lh } = labelSize(w.label)
+    return [{ x: at.x - lw / 2, y: at.y - lh / 2, width: lw, height: lh }]
+  })
+  const placedPorts = placePorts(ports, routes, rects, [
+    ...wireLabelBoxes,
+    ...drawnStubs.map((s) => s.box),
+  ])
+  const wireColor = new Map(design.wires.map((w) => [w.id, WIRE[w.color]]))
+
   const points = [
     ...rects.flatMap((r) => [
       { x: r.x, y: r.y },
       { x: r.x + r.width, y: r.y + r.height },
     ]),
     ...[...routes.values()].flat(),
-    ...drawnStubs.flatMap(({ box }) => [
+    ...[...drawnStubs, ...placedPorts].flatMap(({ box }) => [
       { x: box.x, y: box.y },
       { x: box.x + box.width, y: box.y + box.height },
     ]),
@@ -142,7 +160,7 @@ export function SchematicDiagram({
         const d = roundedPath(pts)
         return (
           <g key={w.id} fill="none">
-            <path d={d} stroke="oklch(0.35 0 0 / 0.75)" strokeWidth={5} />
+            <path d={d} fill="none" stroke="oklch(0.35 0 0 / 0.75)" strokeWidth={5} />
             <path d={d} stroke={WIRE[w.color]} strokeWidth={3} />
           </g>
         )
@@ -203,6 +221,56 @@ export function SchematicDiagram({
           </text>
         </g>
       ))}
+
+      {/* Ports: the net carries on to parts not shown. A branch tees off the wire, is cut
+          (two slashes), and its label says where the net goes. */}
+      {placedPorts.map(({ port, wire, tee, end, dir, box }) => {
+        const d = `M${tee.x} ${tee.y} L${end.x} ${end.y}`
+        // The cut, across the branch near its end.
+        const c = { x: end.x - dir.x * 10, y: end.y - dir.y * 10 }
+        const across = { x: -dir.y, y: dir.x }
+        const slash = (k: number) => {
+          const m = { x: c.x + dir.x * k, y: c.y + dir.y * k }
+          return `M${m.x + across.x * 6 - dir.x * 3} ${m.y + across.y * 6 - dir.y * 3} L${m.x - across.x * 6 + dir.x * 3} ${m.y - across.y * 6 + dir.y * 3}`
+        }
+        return (
+          <g key={`port-${port.net}`}>
+            <path d={d} fill="none" stroke="oklch(0.35 0 0 / 0.75)" strokeWidth={5} />
+            <path d={d} stroke={wireColor.get(wire)} strokeWidth={3} />
+            <circle cx={tee.x} cy={tee.y} r={4} fill="oklch(0.3 0 0)" />
+            <path d={`${slash(-3)} ${slash(3)}`} stroke="oklch(0.2 0 0)" strokeWidth={2} />
+            <rect
+              x={box.x}
+              y={box.y}
+              width={box.width}
+              height={box.height}
+              rx={8}
+              fill="white"
+              stroke="oklch(0.3 0 0)"
+            />
+            <text
+              x={box.x + box.width / 2}
+              y={box.y + (port.detail ? 13 : 12)}
+              fontSize={10}
+              fontWeight={700}
+              textAnchor="middle"
+            >
+              {port.title}
+            </text>
+            {port.detail && (
+              <text
+                x={box.x + box.width / 2}
+                y={box.y + 25}
+                fontSize={10}
+                fill="oklch(0.4 0 0)"
+                textAnchor="middle"
+              >
+                {port.detail}
+              </text>
+            )}
+          </g>
+        )
+      })}
 
       {cards.map(({ placement, part, layout }) => {
         // Context (built in an earlier step) is greyed so the step's own parts stand out;

@@ -1,9 +1,9 @@
 // The schematic build sheet (docs/pages.md, Design build sheet): the design's build steps,
 // each with its parts, the wires it brings to tick off, and its own diagram; and a pin map
 // per board. Pure, so it can be tested; the page is print-page.tsx.
-import type { DesignDetail, PlacementOut, WireOut } from '@/api/generated/model'
+import type { DesignDetail, NetOut, PlacementOut, WireOut } from '@/api/generated/model'
 import { GRID } from '@/features/parts/card/layout'
-import { arrange, SPACING } from '../canvas/arrange'
+import { arrange, type Pad } from '../canvas/arrange'
 import { buildSteps, type StepValue } from '../canvas/build-order'
 import { labelSize } from '../canvas/labels'
 import { netPower, netsByPin, partsById } from '../canvas/model'
@@ -14,6 +14,18 @@ export interface Stub {
   key: string
   text: string
   power: boolean
+}
+
+/** A supply or ground net leading on to parts not shown: drawn as a short branch teed off
+ * one of its wires, cut, with a label. */
+export interface Port {
+  net: string
+  /** The drawn wires on the net, by id: the branch tees off one of them. */
+  wires: number[]
+  /** `POS ← charger (step 4)`, or `GND → accel, knob, mic +4 (steps 3–5, 7–9)`. */
+  title: string
+  /** What else it reaches, when the title names its source: `also amp, radar (steps 7, 9)`. */
+  detail?: string
 }
 
 export interface WireToTick {
@@ -35,9 +47,10 @@ export interface SheetStep {
   diagram: DesignDetail
   /** The earlier parts in the diagram, by placement id: labelled built, greyed unless boards. */
   context: Set<number>
-  /** Every other wire end on the step's parts (supply and ground, and other steps), and a
-   * stub for each supply or ground net drawn here that also reaches parts in other steps. */
+  /** Every other wire end on the step's parts: supply and ground, and other steps. */
   stubs: Stub[]
+  /** Supply and ground nets drawn here that go on to other steps: teed off and cut. */
+  ports: Port[]
 }
 
 /** How far a stub runs out of its pin before its label. */
@@ -46,15 +59,23 @@ const snap = (v: number) => Math.ceil(v / GRID) * GRID
 const rank = (value: StepValue) => value ?? Infinity
 const stepName = (value: StepValue) => (value == null ? 'not in build order' : `step ${value}`)
 
-/** Where a net goes on to, from the steps of the parts it reaches: `steps 1, 3`. */
-function stepList(values: StepValue[]): string {
+/** Steps, runs joined: `step 4`, `steps 2–5, 7`, `not in build order`. */
+export function stepList(values: StepValue[]): string {
   const numbers = [...new Set(values.filter((v) => v != null))].sort((a, b) => a - b)
-  const parts = numbers.length
-    ? [`${numbers.length > 1 ? 'steps' : 'step'} ${numbers.join(', ')}`]
-    : []
-  if (values.some((v) => v == null)) parts.push('not in build order')
-  return parts.join(', ')
+  const runs: string[] = []
+  for (let i = 0; i < numbers.length; i++) {
+    let j = i
+    while (j + 1 < numbers.length && numbers[j + 1] === numbers[j] + 1) j++
+    runs.push(j - i >= 2 ? `${numbers[i]}–${numbers[j]}` : numbers.slice(i, j + 1).join(', '))
+    i = j
+  }
+  const out = numbers.length ? [`${numbers.length > 1 ? 'steps' : 'step'} ${runs.join(', ')}`] : []
+  if (values.some((v) => v == null)) out.push('not in build order')
+  return out.join(', ')
 }
+
+/** Parts named in a port label before the rest are counted (`+4`). */
+const NAMED = 3
 
 /** Which nets are supply or ground. */
 export function powerNets(design: DesignDetail): Set<string> {
@@ -78,9 +99,31 @@ export function sheetSteps(design: DesignDetail): SheetStep[] {
   const nets = netsByPin(design)
   const power = powerNets(design)
   const onPower = (key: string) => power.has(nets.get(key)?.name ?? '')
-  const parts = partsById(design)
   const placementByRef = new Map(design.placements.map((p) => [p.ref, p]))
   const refOf = (key: string) => key.slice(0, key.indexOf('.'))
+  const placementOf = (key: string) => placementByRef.get(refOf(key))!
+
+  /** Where a net goes beyond the parts shown: what feeds it, then what else it reaches. */
+  const beyond = (net: NetOut, shown: Set<number>) => {
+    const away = net.pins.map(placementOf).filter((p) => !shown.has(p.id))
+    if (!away.length) return null
+    const sources = new Set(netPower(design, net).sources.map((s) => refOf(s.key)))
+    const name = (list: PlacementOut[]) => {
+      const unique = [...new Map(list.map((p) => [p.id, p])).values()].sort(
+        (a, b) => rank(a.build_step) - rank(b.build_step) || a.ref.localeCompare(b.ref),
+      )
+      const refs = unique.slice(0, NAMED).map((p) => p.ref)
+      if (unique.length > NAMED) refs.push(`+${unique.length - NAMED}`)
+      return `${refs.join(', ')} (${stepList(unique.map((p) => stepOf.get(p.id)!))})`
+    }
+    const feeds = away.filter((p) => sources.has(p.ref))
+    const rest = away.filter((p) => !sources.has(p.ref))
+    if (!feeds.length) return { title: `${net.name} → ${name(rest)}` }
+    return {
+      title: `${net.name} ← ${name(feeds)}`,
+      detail: rest.length ? `also ${name(rest)}` : undefined,
+    }
+  }
 
   return groups.map(({ title, value, ids }) => {
     const placements = design.placements
@@ -141,52 +184,59 @@ export function sheetSteps(design: DesignDetail): SheetStep[] {
       }
     }
 
-    // A supply or ground net drawn here usually goes on to parts in other steps: say where,
-    // so the step doesn't look like a closed loop. Its stub (one per net) joins the net's
-    // stub from above if it has one; else it goes on the board, on a pin of the net with no
-    // wire drawn if there is one (a second GND), else on the step's own parts.
-    const ends = new Set(own.flatMap((w) => [w.a, w.b]))
+    // A supply or ground net drawn here usually goes on to parts in other steps: a port
+    // tees off its drawn wires and is cut, labelled with where it goes, so the step doesn't
+    // look like a closed loop. A net that already has a stub here says so on the stub.
+    const ports: Port[] = []
     const drawnNets = new Set(
-      [...ends, ...[...stubs.values()].map((s) => s.key)]
+      [...own.flatMap((w) => [w.a, w.b]), ...[...stubs.values()].map((s) => s.key)]
         .map((key) => nets.get(key))
-        .filter((net) => net && power.has(net.name)),
+        .filter((net) => net != null && power.has(net.name)),
     )
     for (const net of drawnNets) {
-      const away = net!.pins
-        .map((key) => placementByRef.get(refOf(key))!)
-        .filter((p) => !shown.has(p.id))
-      if (!away.length) continue
-      const text = `${net!.name} · ${stepList(away.map((p) => stepOf.get(p.id)!))}`
+      const where = beyond(net!, shown)
+      if (!where) continue
       const existing = [...stubs.entries()].filter(([, s]) => s.power && nets.get(s.key) === net)
-      if (existing.length) {
-        for (const [k, s] of existing) {
-          stubs.delete(k)
-          stub(s.key, text, true)
-        }
-        continue
+      for (const [k, s] of existing) {
+        stubs.delete(k)
+        stub(s.key, [where.title, where.detail].filter(Boolean).join(', '), true)
       }
-      const here = net!.pins.filter((key) => shown.has(placementByRef.get(refOf(key))!.id))
-      const onBoard = (key: string) => {
-        const p = placementByRef.get(refOf(key))!
-        return parts.get(p.part_id)?.kind === 'board'
-      }
-      const pick =
-        here.find((k) => onBoard(k) && !ends.has(k)) ??
-        here.find(onBoard) ??
-        here.find((k) => !ends.has(k)) ??
-        here[0]
-      if (pick) stub(pick, text, true)
+      if (existing.length) continue
+      const onNet = own.filter((w) => nets.get(w.a) === net).map((w) => w.id)
+      ports.push({ net: net!.name, wires: onNet, ...where })
     }
 
-    // The diagram: arranged on its own wires. Facing parts may both carry stubs into the
-    // gap between them: leave room for two labels.
+    // The diagram: arranged on its own wires, supply and ground included (they're the
+    // step's real wires). A card side carrying stubs keeps room for their labels.
     const shownPlacements = design.placements.filter((p) => shown.has(p.id))
     const layoutInput = { ...design, placements: shownPlacements, wires: own }
-    const widest = Math.max(0, ...[...stubs.values()].map((s) => labelSize(s.text).width))
-    const room = snap(2 * (STUB_LENGTH + widest) + 40)
+    const stubText = new Map<string, string[]>()
+    for (const s of stubs.values()) stubText.set(s.key, [...(stubText.get(s.key) ?? []), s.text])
+    // A stub on a pin that also has a drawn wire sits over that wire: room for its label too.
+    const wireRoom = new Map<string, number>()
+    for (const w of own)
+      for (const key of [w.a, w.b])
+        wireRoom.set(
+          key,
+          Math.max(wireRoom.get(key) ?? 0, (w.label ? labelSize(w.label).width : 0) + 40),
+        )
     const at = arrange(layoutInput, undefined, {
-      part: Math.max(SPACING.part, room),
-      board: Math.max(SPACING.board, room),
+      shapeByPower: true,
+      room: (p, layout) => {
+        const pad: Pad = { left: 0, right: 0, top: 0, bottom: 0 }
+        for (const slot of layout.slots) {
+          const texts = stubText.get(`${p.ref}.${slot.pin.name}`)
+          if (!texts) continue
+          const size = labelSize(texts.join(', '))
+          const across = slot.side === 'left' || slot.side === 'right' ? size.width : size.height
+          const key = `${p.ref}.${slot.pin.name}`
+          pad[slot.side] = Math.max(
+            pad[slot.side],
+            snap(STUB_LENGTH + across + (wireRoom.get(key) ?? 0)),
+          )
+        }
+        return pad
+      },
     })
     const diagram: DesignDetail = {
       ...layoutInput,
@@ -194,7 +244,7 @@ export function sheetSteps(design: DesignDetail): SheetStep[] {
       wires: own,
     }
 
-    return { title, placements, wires, diagram, context, stubs: [...stubs.values()] }
+    return { title, placements, wires, diagram, context, stubs: [...stubs.values()], ports }
   })
 }
 

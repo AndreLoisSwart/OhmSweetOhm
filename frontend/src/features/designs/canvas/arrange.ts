@@ -3,7 +3,8 @@
 // undo step, and the build sheet lays out each step's diagram with it.
 //
 // - The anchor (the board with the most signal wires) stays where it is, as it is.
-// - Supply and ground wires don't shape the layout: they reach nearly everything.
+// - Supply and ground wires don't shape the layout: they reach nearly everything. (A build
+//   sheet step, holding only its own wires, may let them.)
 // - A part wired to the anchor goes on the side where most of its wires land on it, turned
 //   so its wired pins face the anchor, in the order of the anchor pins it uses. A side with
 //   more parts than fit beside the anchor wraps round its corners onto the neighbouring
@@ -13,7 +14,8 @@
 //   a part in the same build step first, then the one it is wired to most, then the one
 //   sharing most of its nets.
 // - Parts with nothing to hang off go in a row below; build step breaks every tie.
-// - Every card keeps a clearance on all sides; boards keep a wider one.
+// - Every card keeps a clearance on all sides; boards keep a wider one. Extra room can be
+//   asked for on a card's sides (the build sheet's stub labels), on those sides alone.
 import type { DesignDetail, PinSide, PlacementOut } from '@/api/generated/model'
 import { type CardLayout, GRID, layoutCard, type Rotation } from '@/features/parts/card/layout'
 import { netPower, netsByPin, partsById, pinName } from './model'
@@ -33,6 +35,17 @@ export interface Spacing {
 }
 
 export const SPACING: Spacing = { part: 80, board: 160 }
+
+/** Extra room on each side of a card, outside its clearance. */
+export type Pad = Record<PinSide, number>
+
+export interface ArrangeOptions {
+  spacing?: Spacing
+  /** Let supply and ground wires shape the layout like signal wires. */
+  shapeByPower?: boolean
+  /** Extra room a card needs on its sides, as turned. */
+  room?: (placement: PlacementOut, layout: CardLayout) => Pad | undefined
+}
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270]
 /** Tie order for the anchor's sides. */
@@ -70,19 +83,33 @@ function beats(a: number[], b: number[]) {
   return i !== -1 && a[i] > b[i]
 }
 
-/** A card's rect and the clear space it keeps round it. */
+/** A card's rect, the clear space it keeps round it, and any extra room on its sides. */
 interface Body extends Rect {
   clear: number
+  pad?: Pad
 }
+
+/** The card with its extra room. */
+const padded = (b: Body): Rect =>
+  b.pad
+    ? {
+        x: b.x - b.pad.left,
+        y: b.y - b.pad.top,
+        width: b.width + b.pad.left + b.pad.right,
+        height: b.height + b.pad.top + b.pad.bottom,
+      }
+    : b
 
 /** Closer than either card's clearance allows. */
 const crowds = (a: Body, b: Body) => {
   const m = Math.max(a.clear, b.clear) - 1
+  const p = padded(a)
+  const q = padded(b)
   return (
-    a.x < b.x + b.width + m &&
-    b.x < a.x + a.width + m &&
-    a.y < b.y + b.height + m &&
-    b.y < a.y + a.height + m
+    p.x < q.x + q.width + m &&
+    q.x < p.x + p.width + m &&
+    p.y < q.y + q.height + m &&
+    q.y < p.y + p.height + m
   )
 }
 
@@ -139,13 +166,12 @@ interface Pending {
 
 /**
  * New positions and rotations for a design's parts, by placement id. With `only`, just
- * those parts are arranged, round their own anchor, keeping clear of the others. `spacing`
- * is the clear space kept round cards (the build sheet widens it to fit its stub labels).
+ * those parts are arranged, round their own anchor, keeping clear of the others.
  */
 export function arrange(
   design: DesignDetail,
   only?: Set<number>,
-  spacing: Spacing = SPACING,
+  { spacing = SPACING, shapeByPower = false, room }: ArrangeOptions = {},
 ): Map<number, Arranged> {
   const parts = partsById(design)
   const moving = design.placements.filter((p) => !only || only.has(p.id)).sort(byStepAndRef)
@@ -155,9 +181,17 @@ export function arrange(
     layoutCard(parts.get(p.part_id)!, rotation)
   const clearOf = (p: PlacementOut) =>
     parts.get(p.part_id)!.kind === 'board' ? spacing.board : spacing.part
+  const padOf = (p: PlacementOut, layout: CardLayout) => room?.(p, layout)
   const bodyOf = (p: PlacementOut, at: Arranged): Body => {
     const layout = layoutOf(p, at.rotation)
-    return { x: at.x, y: at.y, width: layout.width, height: layout.height, clear: clearOf(p) }
+    return {
+      x: at.x,
+      y: at.y,
+      width: layout.width,
+      height: layout.height,
+      clear: clearOf(p),
+      pad: padOf(p, layout),
+    }
   }
   const obstacles = design.placements
     .filter((p) => !ids.has(p.id))
@@ -187,7 +221,8 @@ export function arrange(
     }))
   const wired = new Set(wires.flatMap((w) => [w.a, w.b]))
   // A design with nothing but power wires is shaped by them after all.
-  const shaping = wires.some((w) => !w.power) ? wires.filter((w) => !w.power) : wires
+  const shaping =
+    shapeByPower || !wires.some((w) => !w.power) ? wires : wires.filter((w) => !w.power)
   const shaped = new Set(shaping.flatMap((w) => [w.a, w.b]))
 
   const neighbours = new Map<number, Map<number, number>>()
@@ -467,6 +502,7 @@ export function arrange(
             width: g.layout.width,
             height: g.layout.height,
             clear: g.clear,
+            pad: padOf(byId.get(g.id)!, g.layout),
           }
           const { dx, dy } = OUTWARD[side]
           const clear = pushClear(body, bodies, dx, dy)
@@ -535,7 +571,7 @@ export function arrange(
         rowHeight = 0
       }
       const body = pushClear(
-        { x, y, width: layout.width, height: layout.height, clear },
+        { x, y, width: layout.width, height: layout.height, clear, pad: padOf(p, layout) },
         bodies,
         0,
         1,
