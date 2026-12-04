@@ -35,7 +35,8 @@ export interface SheetStep {
   diagram: DesignDetail
   /** The earlier parts in the diagram, by placement id: labelled built, greyed unless boards. */
   context: Set<number>
-  /** Every other wire end on the step's parts: supply and ground, and other steps. */
+  /** Every other wire end on the step's parts (supply and ground, and other steps), and a
+   * stub for each supply or ground net drawn here that also reaches parts in other steps. */
   stubs: Stub[]
 }
 
@@ -44,6 +45,16 @@ export const STUB_LENGTH = 28
 const snap = (v: number) => Math.ceil(v / GRID) * GRID
 const rank = (value: StepValue) => value ?? Infinity
 const stepName = (value: StepValue) => (value == null ? 'not in build order' : `step ${value}`)
+
+/** Where a net goes on to, from the steps of the parts it reaches: `steps 1, 3`. */
+function stepList(values: StepValue[]): string {
+  const numbers = [...new Set(values.filter((v) => v != null))].sort((a, b) => a - b)
+  const parts = numbers.length
+    ? [`${numbers.length > 1 ? 'steps' : 'step'} ${numbers.join(', ')}`]
+    : []
+  if (values.some((v) => v == null)) parts.push('not in build order')
+  return parts.join(', ')
+}
 
 /** Which nets are supply or ground. */
 export function powerNets(design: DesignDetail): Set<string> {
@@ -67,6 +78,9 @@ export function sheetSteps(design: DesignDetail): SheetStep[] {
   const nets = netsByPin(design)
   const power = powerNets(design)
   const onPower = (key: string) => power.has(nets.get(key)?.name ?? '')
+  const parts = partsById(design)
+  const placementByRef = new Map(design.placements.map((p) => [p.ref, p]))
+  const refOf = (key: string) => key.slice(0, key.indexOf('.'))
 
   return groups.map(({ title, value, ids }) => {
     const placements = design.placements
@@ -125,6 +139,43 @@ export function sheetSteps(design: DesignDetail): SheetStep[] {
         if (onPower(key)) stub(key, nets.get(key)!.name, true)
         else stub(key, `${other} (${stepName(stepOf.get(otherId)!)})`, false)
       }
+    }
+
+    // A supply or ground net drawn here usually goes on to parts in other steps: say where,
+    // so the step doesn't look like a closed loop. Its stub (one per net) joins the net's
+    // stub from above if it has one; else it goes on the board, on a pin of the net with no
+    // wire drawn if there is one (a second GND), else on the step's own parts.
+    const ends = new Set(own.flatMap((w) => [w.a, w.b]))
+    const drawnNets = new Set(
+      [...ends, ...[...stubs.values()].map((s) => s.key)]
+        .map((key) => nets.get(key))
+        .filter((net) => net && power.has(net.name)),
+    )
+    for (const net of drawnNets) {
+      const away = net!.pins
+        .map((key) => placementByRef.get(refOf(key))!)
+        .filter((p) => !shown.has(p.id))
+      if (!away.length) continue
+      const text = `${net!.name} · ${stepList(away.map((p) => stepOf.get(p.id)!))}`
+      const existing = [...stubs.entries()].filter(([, s]) => s.power && nets.get(s.key) === net)
+      if (existing.length) {
+        for (const [k, s] of existing) {
+          stubs.delete(k)
+          stub(s.key, text, true)
+        }
+        continue
+      }
+      const here = net!.pins.filter((key) => shown.has(placementByRef.get(refOf(key))!.id))
+      const onBoard = (key: string) => {
+        const p = placementByRef.get(refOf(key))!
+        return parts.get(p.part_id)?.kind === 'board'
+      }
+      const pick =
+        here.find((k) => onBoard(k) && !ends.has(k)) ??
+        here.find(onBoard) ??
+        here.find((k) => !ends.has(k)) ??
+        here[0]
+      if (pick) stub(pick, text, true)
     }
 
     // The diagram: arranged on its own wires. Facing parts may both carry stubs into the

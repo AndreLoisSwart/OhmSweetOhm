@@ -55,7 +55,28 @@ describe('sheetSteps', () => {
     design.nets.find((n) => n.name === 'GND')!.pins.push('led.K')
     const step = sheetSteps(design)[1]
     expect(step.diagram.placements.map((p) => p.ref)).not.toContain('led')
-    expect(step.stubs).toEqual([{ key: 'cap.N', text: 'GND', power: true }])
+    expect(step.stubs).toEqual([{ key: 'cap.N', text: 'GND · step 1', power: true }])
+  })
+
+  it('stubs a supply or ground net drawn here that reaches parts in other steps, once', () => {
+    // The LED is built in step 3, grounded to the board.
+    const design = station()
+    const led = design.placements.find((p) => p.ref === 'led')!
+    led.build_step = 3
+    design.wires.push({
+      ...design.wires[0],
+      id: 99,
+      a: 'led.K',
+      b: 'esp.GND',
+      a_placement_id: led.id,
+      b_placement_id: 10,
+    })
+    design.nets.find((n) => n.name === 'GND')!.pins.push('led.K')
+    const [, two, three] = sheetSteps(design)
+    // Step 2 draws GND between the board and its parts; it leads on to the LED, from the board.
+    expect(two.stubs).toEqual([{ key: 'esp.GND', text: 'GND · step 3', power: true }])
+    // Step 3's ground wire leads to the board, not shown: its stub says where GND goes.
+    expect(three.stubs).toEqual([{ key: 'led.K', text: 'GND · steps 1, 2', power: true }])
   })
 })
 
