@@ -8,6 +8,10 @@ import {
   Library,
   ListOrdered,
   MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Printer,
   Redo2,
   Undo2,
@@ -40,6 +44,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { savedTracing, saveTracing } from '@/features/designs/canvas/highlight'
 import { quietly } from '@/features/designs/use-design-actions'
+import { usePanels } from '@/features/designs/use-panels'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { BoardCanvas } from './board/board-canvas'
@@ -91,6 +96,8 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
   const readOnly = useMediaQuery(PHONE_QUERY)
   // The board needs room: side panels only on a large screen, overlays below that.
   const wide = useMediaQuery('(min-width: 1280px)')
+  // On a large screen either side panel can be hidden, to give the board the room.
+  const panels = usePanels('layout')
   const [params, setParams] = useSearchParams()
   const [selected, setSelected] = useState<Selection>(() => {
     const id = Number(params.get('select'))
@@ -551,7 +558,9 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
         </div>
       )}
       <div className="flex min-h-0 flex-1">
-        {wide && <aside className="flex w-64 shrink-0 flex-col border-r">{tray}</aside>}
+        {wide && panels.library && (
+          <aside className="flex w-64 shrink-0 flex-col border-r">{tray}</aside>
+        )}
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="@container relative min-h-0 flex-1">
             <BoardCanvas
@@ -631,6 +640,34 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
                 onClear={() => setPathEnds(null)}
               />
             </div>
+            {wide && (
+              <>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  className="absolute top-2 left-2 z-10 bg-card"
+                  onClick={panels.toggleLibrary}
+                  aria-pressed={panels.library}
+                  aria-label={panels.library ? 'Hide the parts tray' : 'Show the parts tray'}
+                  title={panels.library ? 'Hide the parts tray' : 'Show the parts tray'}
+                >
+                  {panels.library ? <PanelLeftClose /> : <PanelLeftOpen />}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  className="absolute top-2 right-2 z-10 bg-card"
+                  onClick={panels.toggleInspector}
+                  aria-pressed={panels.inspector}
+                  aria-label={
+                    panels.inspector ? 'Hide the details panel' : 'Show the details panel'
+                  }
+                  title={panels.inspector ? 'Hide the details panel' : 'Show the details panel'}
+                >
+                  {panels.inspector ? <PanelRightClose /> : <PanelRightOpen />}
+                </Button>
+              </>
+            )}
             {!wide && (
               <>
                 <Button
@@ -687,7 +724,9 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
             }}
           />
         </div>
-        {wide && <aside className="w-80 shrink-0 overflow-y-auto border-l p-4">{inspector}</aside>}
+        {wide && panels.inspector && (
+          <aside className="w-80 shrink-0 overflow-y-auto border-l p-4">{inspector}</aside>
+        )}
       </div>
     </div>
   )
