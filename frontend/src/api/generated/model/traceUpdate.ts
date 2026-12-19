@@ -4,10 +4,12 @@
  * Ohm Sweet Ohm
  * OpenAPI spec version: 0.1.0
  */
+import type { JumperSide } from './jumperSide';
 
 export interface TraceUpdate {
   a_strip?: number | null;
   a_hole?: number | null;
   b_strip?: number | null;
   b_hole?: number | null;
+  side?: JumperSide | null;
 }

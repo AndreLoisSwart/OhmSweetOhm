@@ -230,6 +230,48 @@ def _physical(board: Board, users: dict[Cell, list[tuple[str, str]]]) -> list[Re
             )
     out += _connector_space(board, users)
     out += _bare_links(board)
+    out += _top_traces(board)
+    return out
+
+
+def _top_traces(board: Board) -> list[Result]:
+    """A double-sided perfboard's top traces are soldered on the component side, so they
+    can't run where something sits flat on the board: under a soldered part's body, under
+    a connector's housing, or on a socketed part's pin holes (its header covers them).
+    A soldered part's own pin holes are fine, as for `under_body`: the joint is there."""
+    out = []
+    pitch = board.layout.pitch_mm
+    housings = [
+        (c.ref, body) for c in board.layout.connectors if (body := connector_body(c, pitch))
+    ]
+    for trace in board.layout.traces:
+        if trace.side != JumperSide.TOP:
+            continue
+        blocked: dict[str, list[Cell]] = {}
+        for cell in trace_path(trace):
+            if not board.inside(cell):
+                continue
+            for part in board.parts:
+                own = any(pin.cell == cell for pin in part.pins)
+                if part.layout_part.mount == Mount.SOLDERED and part.covers(cell) and not own:
+                    blocked.setdefault(part.ref, []).append(cell)
+                elif part.layout_part.mount == Mount.SOCKETED and own:
+                    blocked.setdefault(f"{part.ref}'s socket", []).append(cell)
+            for ref, body in housings:
+                if box_covers(body, cell):
+                    blocked.setdefault(ref, []).append(cell)
+        if blocked:
+            a, b = ends(trace)
+            out.append(
+                Result(
+                    "top_trace_blocked",
+                    Severity.ERROR,
+                    f"The top trace {label(a)} → {label(b)} runs under "
+                    f"{' and '.join(sorted(blocked))}, flat on the board there. "
+                    "Put it on the bottom, or route round",
+                    holes=sorted({label(c) for cells in blocked.values() for c in cells}),
+                )
+            )
     return out
 
 

@@ -592,7 +592,7 @@ export function BoardCanvas({
               ends={traceEnds(t)}
               view={view}
               opacity={
-                (t.short ? 1 : flipped ? 0.95 : 0.45) *
+                (t.short ? 1 : (t.side === 'top') !== flipped ? 0.95 : 0.45) *
                 STEP_OPACITY[shading?.trace(t.id) ?? 'normal']
               }
               selected={selected?.kind === 'trace' && selected.id === t.id}
@@ -1082,6 +1082,16 @@ function TraceBand({
         strokeLinecap="round"
         opacity={opacity}
       />
+      {/* On top (component side) of a double-sided board: a dashed centre line. */}
+      {trace.side === 'top' && (
+        <line
+          {...line}
+          className="stroke-background"
+          strokeWidth={STEP * 0.12}
+          strokeDasharray={`${STEP * 0.3} ${STEP * 0.3}`}
+          opacity={opacity}
+        />
+      )}
     </g>
   )
 }

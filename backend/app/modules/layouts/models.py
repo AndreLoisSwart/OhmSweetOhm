@@ -11,7 +11,7 @@ along it, so (3, 14) reads C14. The board is drawn landscape, strips left to rig
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import JSON, CheckConstraint, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, CheckConstraint, ForeignKey, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base, UTCDateTime, str_enum, utcnow
@@ -64,6 +64,9 @@ class Layout(Base):
     # The distance between holes, in mm: 2.54 for nearly every protoboard and always
     # for a breadboard pattern; 2.0 or 1.27 for finer boards.
     pitch_mm: Mapped[float] = mapped_column(default=2.54, server_default="2.54")
+    # A perfboard with copper on both sides, plated through (step 28): one pad per hole,
+    # joined top to bottom, so traces can run on either side. Perfboard only.
+    double_sided: Mapped[bool] = mapped_column(default=False, server_default=false())
     # The board it's built on: a Shelf-help Item id (tagged protoboard there). Another
     # database, so no foreign key and never checked here.
     shelf_item_id: Mapped[int | None]
@@ -165,6 +168,11 @@ class Trace(Base):
     a_hole: Mapped[int]
     b_strip: Mapped[int]
     b_hole: Mapped[int]
+    # Which copper it's soldered on (step 28): the bottom, or the top (component side) of
+    # a double-sided perfboard. Holes are plated through, so either side joins the pads.
+    side: Mapped[JumperSide] = mapped_column(
+        str_enum(JumperSide, "side"), default=JumperSide.BOTTOM, server_default="bottom"
+    )
 
 
 class Connector(Base):

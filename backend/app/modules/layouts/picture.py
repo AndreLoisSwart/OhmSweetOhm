@@ -155,6 +155,12 @@ def render(board: Board) -> str:
         legend.append(
             "Perfboard: every hole is its own pad. Traces join every pad from end to end "
             "(- along a row, : down a column); jumpers, top or bottom, join only their ends."
+            + (
+                " Double-sided, plated through: each pad is joined top to bottom, and a "
+                "trace marked top is on the component side."
+                if layout.double_sided
+                else ""
+            )
         )
         traces = []
         for t in layout.traces:
@@ -162,6 +168,7 @@ def render(board: Board) -> str:
             a, b = ends(t)
             traces.append(
                 f"{label(a)}-{label(b)}"
+                + (" top" if t.side == JumperSide.TOP else "")
                 + (f" {'+'.join(nets)}" if nets else "")
                 + (" SHORT" if short else "")
             )

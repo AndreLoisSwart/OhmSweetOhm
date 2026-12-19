@@ -16,5 +16,6 @@ export interface LayoutCreate {
   strips?: number | null;
   holes?: number | null;
   pitch_mm?: number | null;
+  double_sided?: boolean;
   shelf_item_id?: number | null;
 }

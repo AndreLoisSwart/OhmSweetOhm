@@ -45,6 +45,8 @@ class LayoutCreate(BaseModel):
     holes: Annotated[int, Field(ge=2, le=200)] | None = None
     # The distance between holes in mm; 2.54 unless given. Always 2.54 on a breadboard.
     pitch_mm: Pitch | None = None
+    # A perfboard with copper on both sides, plated through: traces on either side.
+    double_sided: bool = False
     # The board on the shelf: a Shelf-help item id.
     shelf_item_id: int | None = None
 
@@ -61,9 +63,13 @@ class LayoutUpdate(BaseModel):
     # A breadboard pattern's 14 rows are fixed.
     strips: Annotated[int, Field(ge=2, le=100)] | None = None
     holes: Annotated[int, Field(ge=2, le=200)] | None = None
+    # Perfboard only. Turning it off is refused while there are top traces.
+    double_sided: bool | None = None
     shelf_item_id: int | None = None
 
-    _not_null = field_validator("name", "notes", "pitch_mm", "strips", "holes")(reject_null)
+    _not_null = field_validator("name", "notes", "pitch_mm", "strips", "holes", "double_sided")(
+        reject_null
+    )
 
 
 class PartPlace(BaseModel):
@@ -126,6 +132,8 @@ class TraceIn(BaseModel):
     a_hole: Position
     b_strip: Position
     b_hole: Position
+    # Top (the component side) only on a double-sided perfboard.
+    side: JumperSide = JumperSide.BOTTOM
 
 
 class TraceUpdate(BaseModel):
@@ -133,6 +141,7 @@ class TraceUpdate(BaseModel):
     a_hole: Position | None = None
     b_strip: Position | None = None
     b_hole: Position | None = None
+    side: JumperSide | None = None
 
 
 class ConnectorIn(BaseModel):
@@ -199,6 +208,7 @@ class TraceSnapshot(BaseModel):
     a_hole: int
     b_strip: int
     b_hole: int
+    side: JumperSide = JumperSide.BOTTOM
 
 
 class ConnectorPinSnapshot(BaseModel):
@@ -229,6 +239,8 @@ class LayoutSnapshot(BaseModel):
     # The board's size (step 27). Null in older snapshots: restoring keeps the size.
     strips: int | None = None
     holes: int | None = None
+    # Null in older snapshots: restoring keeps the board as it is.
+    double_sided: bool | None = None
 
 
 # Answers -------------------------------------------------------------------------------
@@ -313,6 +325,7 @@ class TraceOut(BaseModel):
     a_hole: int
     b_strip: int
     b_hole: int
+    side: JumperSide
     a: str
     b: str
     # The pads it joins, ends included.
@@ -434,6 +447,7 @@ class LayoutSummary(BaseModel):
     strips: int
     holes: int
     pitch_mm: float
+    double_sided: bool
     shelf_item_id: int | None
     updated_at: datetime
     check_summary: CheckSummary
@@ -507,6 +521,8 @@ class SheetTraceOut(BaseModel):
     # "solder bridge" between neighbouring pads, else "tinned wire".
     kind: str
     mm: float
+    # Bottom, or top (the component side of a double-sided perfboard).
+    side: JumperSide = JumperSide.BOTTOM
 
 
 class SheetPartOut(BaseModel):

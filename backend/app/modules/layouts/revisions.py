@@ -42,6 +42,7 @@ def snapshot_of(layout: Layout) -> LayoutSnapshot:
     return LayoutSnapshot(
         strips=layout.strips,
         holes=layout.holes,
+        double_sided=layout.double_sided,
         parts=[
             PartSnapshot(
                 placement_id=p.placement_id,
@@ -69,7 +70,9 @@ def snapshot_of(layout: Layout) -> LayoutSnapshot:
             for j in layout.jumpers
         ],
         traces=[
-            TraceSnapshot(a_strip=t.a_strip, a_hole=t.a_hole, b_strip=t.b_strip, b_hole=t.b_hole)
+            TraceSnapshot(
+                a_strip=t.a_strip, a_hole=t.a_hole, b_strip=t.b_strip, b_hole=t.b_hole, side=t.side
+            )
             for t in layout.traces
         ],
         connectors=[
@@ -165,6 +168,12 @@ def apply_snapshot(session: Session, layout: Layout, snapshot: LayoutSnapshot) -
         layout.connectors.append(connector)
     if snapshot.strips and snapshot.holes:
         layout.strips, layout.holes = snapshot.strips, snapshot.holes
+    if snapshot.double_sided is not None:
+        layout.double_sided = snapshot.double_sided
+    # Top traces need copper on top: on a single-sided board they go to the bottom.
+    if not layout.double_sided:
+        for t in layout.traces:
+            t.side = JumperSide.BOTTOM
     layout.updated_at = utcnow()
 
 

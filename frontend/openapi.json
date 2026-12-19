@@ -5414,6 +5414,11 @@
             ],
             "title": "Pitch Mm"
           },
+          "double_sided": {
+            "type": "boolean",
+            "title": "Double Sided",
+            "default": false
+          },
           "shelf_item_id": {
             "anyOf": [
               {
@@ -5460,6 +5465,10 @@
           "pitch_mm": {
             "type": "number",
             "title": "Pitch Mm"
+          },
+          "double_sided": {
+            "type": "boolean",
+            "title": "Double Sided"
           },
           "shelf_item_id": {
             "anyOf": [
@@ -5596,6 +5605,7 @@
           "strips",
           "holes",
           "pitch_mm",
+          "double_sided",
           "shelf_item_id",
           "updated_at",
           "check_summary",
@@ -5816,6 +5826,17 @@
               }
             ],
             "title": "Holes"
+          },
+          "double_sided": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Double Sided"
           }
         },
         "type": "object",
@@ -5908,6 +5929,10 @@
             "type": "number",
             "title": "Pitch Mm"
           },
+          "double_sided": {
+            "type": "boolean",
+            "title": "Double Sided"
+          },
           "shelf_item_id": {
             "anyOf": [
               {
@@ -5947,6 +5972,7 @@
           "strips",
           "holes",
           "pitch_mm",
+          "double_sided",
           "shelf_item_id",
           "updated_at",
           "check_summary",
@@ -6019,6 +6045,17 @@
               }
             ],
             "title": "Holes"
+          },
+          "double_sided": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Double Sided"
           },
           "shelf_item_id": {
             "anyOf": [
@@ -8108,6 +8145,10 @@
           "mm": {
             "type": "number",
             "title": "Mm"
+          },
+          "side": {
+            "$ref": "#/components/schemas/JumperSide",
+            "default": "bottom"
           }
         },
         "type": "object",
@@ -8373,6 +8414,10 @@
             "maximum": 300.0,
             "minimum": -100.0,
             "title": "B Hole"
+          },
+          "side": {
+            "$ref": "#/components/schemas/JumperSide",
+            "default": "bottom"
           }
         },
         "type": "object",
@@ -8406,6 +8451,9 @@
           "b_hole": {
             "type": "integer",
             "title": "B Hole"
+          },
+          "side": {
+            "$ref": "#/components/schemas/JumperSide"
           },
           "a": {
             "type": "string",
@@ -8456,6 +8504,7 @@
           "a_hole",
           "b_strip",
           "b_hole",
+          "side",
           "a",
           "b",
           "pads",
@@ -8482,6 +8531,10 @@
           "b_hole": {
             "type": "integer",
             "title": "B Hole"
+          },
+          "side": {
+            "$ref": "#/components/schemas/JumperSide",
+            "default": "bottom"
           }
         },
         "type": "object",
@@ -8546,6 +8599,16 @@
               }
             ],
             "title": "B Hole"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JumperSide"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

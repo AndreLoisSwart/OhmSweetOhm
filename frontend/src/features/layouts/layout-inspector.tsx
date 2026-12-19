@@ -3,6 +3,7 @@ import {
   Cable,
   CircuitBoard,
   ExternalLink,
+  FlipVertical2,
   RotateCw,
   Route,
   Scissors,
@@ -236,6 +237,30 @@ function LayoutDetails({
         </span>
       ),
     ],
+    ...(layout.board_type === 'perfboard'
+      ? [
+          [
+            'Copper',
+            readOnly ? (
+              layout.double_sided ? (
+                'Both sides, plated through'
+              ) : (
+                'Bottom only'
+              )
+            ) : (
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={layout.double_sided}
+                  onChange={(e) => quietly(actions.update({ double_sided: e.target.checked }))}
+                  className="size-4 accent-primary"
+                />
+                Both sides, plated through
+              </label>
+            ),
+          ] as [string, ReactNode],
+        ]
+      : []),
     [
       'Hole spacing',
       !isFixed(layout.board_type) && !readOnly ? (
@@ -636,6 +661,8 @@ function TraceDetails({
         </div>
         <div className="text-sm text-muted-foreground">
           {t.pads} pads, {t.pads <= 2 ? 'a solder bridge' : 'tinned wire'}
+          {layout.double_sided &&
+            `, on the ${t.side === 'top' ? 'top (component side)' : 'bottom'}`}
         </div>
       </div>
       <Section title="Carries">
@@ -656,6 +683,19 @@ function TraceDetails({
             <RotateCw />
             Rotate
           </Button>
+          {layout.double_sided && (
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Move it to the other side of the board: it joins the same pads"
+              onClick={() =>
+                quietly(actions.updateTrace(t.id, { side: t.side === 'top' ? 'bottom' : 'top' }))
+              }
+            >
+              <FlipVertical2 />
+              To {t.side === 'top' ? 'bottom' : 'top'}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"

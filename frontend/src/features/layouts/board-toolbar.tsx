@@ -21,6 +21,7 @@ export function BoardToolbar({
   onTool,
   canCut,
   canTrace,
+  doubleSided,
   flipped,
   jumperStarted,
   connector,
@@ -32,6 +33,8 @@ export function BoardToolbar({
   canCut: boolean
   /** Only a perfboard has traces. */
   canTrace: boolean
+  /** A double-sided perfboard: traces go on the side being looked at. */
+  doubleSided: boolean
   flipped: boolean
   jumperStarted: boolean
   connector: ConnectorDraft
@@ -50,7 +53,7 @@ export function BoardToolbar({
         : tool === 'trace'
           ? jumperStarted
             ? 'Click along the row or column to lay a trace; keep clicking to bend it. Click the last hole again or press Esc to finish.'
-            : 'Click where the trace starts. It joins every pad it runs over, along a row or down a column.'
+            : `Click where the trace starts. It joins every pad it runs over, along a row or down a column.${doubleSided ? ` It goes on the ${flipped ? 'bottom' : 'top (component side)'}: turn the board over for the other.` : ''}`
           : tool === 'connector'
             ? !fits
               ? `This type's pins don't fit the board's ${pitch} mm holes: pick another.`

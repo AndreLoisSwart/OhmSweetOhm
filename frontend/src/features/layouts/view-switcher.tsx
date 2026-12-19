@@ -54,6 +54,7 @@ function NewLayoutDialog({
   const [strips, setStrips] = useState('')
   const [holes, setHoles] = useState('')
   const [shelf, setShelf] = useState('')
+  const [doubleSided, setDoubleSided] = useState(false)
   const create = useCreateLayout()
   const board = BOARDS.find((b) => b.type === type)!
   const fallback = `${board.label} v${count + 1}`
@@ -71,6 +72,7 @@ function NewLayoutDialog({
           // A breadboard pattern always has its 14 rows.
           ...(!isFixed(type) && strips && { strips: Number(strips) }),
           ...(holes && { holes: Number(holes) }),
+          ...(type === 'perfboard' && { double_sided: doubleSided }),
           shelf_item_id: shelfId.value,
         },
       },
@@ -81,6 +83,7 @@ function NewLayoutDialog({
           setStrips('')
           setHoles('')
           setShelf('')
+          setDoubleSided(false)
           navigate(`/designs/${designId}/layouts/${layout.id}`)
         },
       },
@@ -137,6 +140,22 @@ function NewLayoutDialog({
               <span className="text-muted-foreground">holes</span>
             </div>
           </div>
+          {type === 'perfboard' && (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={doubleSided}
+                onChange={(e) => setDoubleSided(e.target.checked)}
+                className="mt-0.5 size-4 accent-primary"
+              />
+              <span>
+                Copper on both sides
+                <span className="block text-xs text-muted-foreground">
+                  Plated through: each pad is joined top to bottom, so traces can go on either side.
+                </span>
+              </span>
+            </label>
+          )}
           {!isFixed(type) && (
             <div className="grid gap-1 text-sm">
               Hole spacing

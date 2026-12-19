@@ -97,7 +97,7 @@ Wokwi export stays its own item above. It reuses step 10's code names and bus da
 
 Laying parts out on a protoboard is the hard part of building one. A **layout** places a design's parts on a physical board, and the app checks it against the design's nets. The layout canvas offers cut and jumper tools, and Claude places, cuts and adds jumpers over MCP, with the check as its feedback.
 
-**Boards in mind:** the user's 24 × 37 single-sided stripboard, with 24 strips running along the long side, and a breadboard-pattern protoboard. Both are fixed copper patterns, so one engine covers them. Plain perfboard (a pad per hole, needing real routing) and double-sided boards come later; perfboard is planned below (Board stock and perfboard).
+**Boards in mind:** the user's 24 × 37 single-sided stripboard, with 24 strips running along the long side, and a breadboard-pattern protoboard. Both are fixed copper patterns, so one engine covers them. Plain perfboard (a pad per hole, needing real routing) came in step 21 and double-sided (plated-through) perfboard in step 28; unplated double-sided boards are not planned.
 
 ### Principles
 
@@ -202,6 +202,7 @@ Then it's compared with the design's nets:
 | `layout_off_edge` | error | a part, connector or jumper goes past the board's edge |
 | `cut_under_pin` | error | a cut at a hole with a leg in it |
 | `under_body` | error | a part or top jumper on a hole under a soldered part's body |
+| `top_trace_blocked` | error | a double-sided perfboard's top trace under a soldered part's body (not on its own pins), a connector's housing or a socketed part's pin holes (added 2026-12-19, step 28) |
 | `under_connector` | error | a pin, another connector's pin or a top jumper end on a hole under a connector's housing (added 2026-11-24) |
 | `connector_keep_clear` | warning | a part, connector or top jumper end in the room a screw terminal's wires need in front of it (added 2026-11-24) |
 | `jumper_hole_taken` | error | a top jumper's end on a hole with a leg or another jumper |
@@ -395,7 +396,7 @@ jumpers: 1 B20→F20 (top)   connectors: J1 at T2 (bme)
 
 - Collapsing a layout's parts on the schematic into one block that shows only its connectors (a view, like focus).
 - A deterministic auto-placer for a first draft, only if Claude plus the checks fall short.
-- Perfboard (needs routing), double-sided boards, and specific connector parts from the library.
+- Specific connector parts from the library. (Perfboard and double-sided plated-through perfboard are built: steps 21 and 28.)
 - A breadboard view of designs from the same engine.
 
 ## Board stock and perfboard (decided 2026-11-21, build steps 20–21)

@@ -4,6 +4,7 @@
  * Ohm Sweet Ohm
  * OpenAPI spec version: 0.1.0
  */
+import type { JumperSide } from './jumperSide';
 
 export interface SheetTraceOut {
   number: number;
@@ -13,4 +14,5 @@ export interface SheetTraceOut {
   pads: number;
   kind: string;
   mm: number;
+  side?: JumperSide;
 }

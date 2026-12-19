@@ -4,6 +4,7 @@
  * Ohm Sweet Ohm
  * OpenAPI spec version: 0.1.0
  */
+import type { JumperSide } from './jumperSide';
 
 export interface TraceOut {
   id: number;
@@ -11,6 +12,7 @@ export interface TraceOut {
   a_hole: number;
   b_strip: number;
   b_hole: number;
+  side: JumperSide;
   a: string;
   b: string;
   pads: number;

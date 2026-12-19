@@ -18,4 +18,5 @@ export interface LayoutSnapshot {
   connectors?: ConnectorSnapshot[];
   strips?: number | null;
   holes?: number | null;
+  double_sided?: boolean | null;
 }

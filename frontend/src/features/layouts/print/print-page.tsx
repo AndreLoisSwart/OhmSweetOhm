@@ -73,6 +73,29 @@ function Jumpers({ jumpers, title }: { jumpers: BuildSheetOut['jumpers']; title:
   )
 }
 
+function Traces({ traces, title }: { traces: BuildSheetOut['traces']; title: string }) {
+  return (
+    <Block title={`${title} (${traces.length})`}>
+      {traces.length === 0 ? (
+        <p>No traces on this side.</p>
+      ) : (
+        <ul>
+          {traces.map((t) => (
+            <li key={t.trace_id}>
+              <Tick />
+              <span className="font-mono">
+                T{t.number}. {t.a} → {t.b}
+              </span>
+              , {t.pads} pads, {t.kind}
+              {t.kind === 'tinned wire' ? ` (${t.mm} mm)` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Block>
+  )
+}
+
 const ScaleBar = () => (
   <figure className="shrink-0">
     <div className="h-[2mm] w-[50mm] border-x-2 border-b-2 border-black" />
@@ -200,24 +223,7 @@ export function PrintPage() {
           board={<BoardPrint ref={cutsSvg} layout={l} sheet={s} view="cuts" />}
         >
           {perfboard ? (
-            <Block title={`Traces (${s.traces.length})`}>
-              {s.traces.length === 0 ? (
-                <p>No traces on this board.</p>
-              ) : (
-                <ul>
-                  {s.traces.map((t) => (
-                    <li key={t.trace_id}>
-                      <Tick />
-                      <span className="font-mono">
-                        T{t.number}. {t.a} → {t.b}
-                      </span>
-                      , {t.pads} pads, {t.kind}
-                      {t.kind === 'tinned wire' ? ` (${t.mm} mm)` : ''}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Block>
+            <Traces traces={s.traces.filter((t) => t.side === 'bottom')} title="Traces" />
           ) : (
             <Block title={`Cuts (${s.cuts.length}), strip by strip`}>
               {s.cuts.length === 0 ? (
@@ -267,6 +273,12 @@ export function PrintPage() {
           title={`${bottom.length > 0 ? 3 : 2}. Component side`}
           board={<BoardPrint ref={componentSvg} layout={l} sheet={s} view="component" />}
         >
+          {s.traces.some((t) => t.side === 'top') && (
+            <Traces
+              traces={s.traces.filter((t) => t.side === 'top')}
+              title="Top traces (lay them before the parts)"
+            />
+          )}
           {top.length > 0 && <Jumpers jumpers={top} title="Top jumpers" />}
           <p className="text-[7pt]">
             Connector pins: − ground, + a supply. Pin 1 filled, a part's pin 1 square.

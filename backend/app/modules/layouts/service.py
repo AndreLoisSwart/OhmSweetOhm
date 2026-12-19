@@ -101,6 +101,7 @@ def _summary_fields(layout: Layout, checked: checks.Checked) -> dict:
         "strips": layout.strips,
         "holes": layout.holes,
         "pitch_mm": layout.pitch_mm,
+        "double_sided": layout.double_sided,
         "shelf_item_id": layout.shelf_item_id,
         "updated_at": layout.updated_at,
         "check_summary": counts,
@@ -145,6 +146,7 @@ def _trace_out(board: boards.Board, t: Trace, step: int | None = None) -> TraceO
         a_hole=t.a_hole,
         b_strip=t.b_strip,
         b_hole=t.b_hole,
+        side=t.side,
         a=label((t.a_strip, t.a_hole)),
         b=label((t.b_strip, t.b_hole)),
         pads=len(boards.trace_path(t)),
@@ -314,6 +316,12 @@ def _check_pitch(board_type: BoardType, pitch: float | None) -> None:
         raise ConflictError(f"A breadboard pattern's holes are always {boards.PITCH_MM} mm apart")
 
 
+_ONLY_PERFBOARD_DOUBLE = (
+    "Only a perfboard can be double-sided here: one plated-through pad per hole, joined "
+    "top to bottom"
+)
+
+
 def create_layout(session: Session, design_id: int, data: LayoutCreate) -> Layout:
     design = designs.get_design(session, design_id)
     strips, holes = DEFAULT_SIZE[data.board_type]
@@ -326,6 +334,8 @@ def create_layout(session: Session, design_id: int, data: LayoutCreate) -> Layou
             )
     else:
         strips = data.strips or strips
+    if data.double_sided and data.board_type != BoardType.PERFBOARD:
+        raise ConflictError(_ONLY_PERFBOARD_DOUBLE)
     layout = Layout(
         design=design,
         name=data.name,
@@ -333,6 +343,7 @@ def create_layout(session: Session, design_id: int, data: LayoutCreate) -> Layou
         strips=strips,
         holes=data.holes or holes,
         pitch_mm=round(data.pitch_mm or boards.PITCH_MM, 2),
+        double_sided=data.double_sided,
         shelf_item_id=data.shelf_item_id,
     )
     session.add(layout)
@@ -352,6 +363,8 @@ def update_layout(
     if "pitch_mm" in changes:
         _check_pitch(layout.board_type, changes["pitch_mm"])
         changes["pitch_mm"] = round(changes["pitch_mm"], 2)
+    if "double_sided" in changes:
+        _check_double_sided(layout, changes["double_sided"])
     strips = changes.pop("strips", layout.strips)
     holes = changes.pop("holes", layout.holes)
     if (strips, holes) != (layout.strips, layout.holes):
@@ -363,6 +376,20 @@ def update_layout(
     _touch(layout)
     session.commit()
     return layout
+
+
+def _check_double_sided(layout: Layout, double_sided: bool) -> None:
+    if double_sided and layout.board_type != BoardType.PERFBOARD:
+        raise ConflictError(_ONLY_PERFBOARD_DOUBLE)
+    top = [t for t in layout.traces if t.side == JumperSide.TOP]
+    if not double_sided and top:
+        listed = ", ".join(
+            f"{label((t.a_strip, t.a_hole))} → {label((t.b_strip, t.b_hole))}" for t in top
+        )
+        raise ConflictError(
+            f"The board has traces on top ({listed}): move them to the bottom or remove them "
+            "before making it single-sided"
+        )
 
 
 def _board_items(layout: Layout) -> list[tuple[str, list[boards.Cell]]]:
@@ -603,9 +630,16 @@ def remove_jumper(
 # Traces (step 22) ----------------------------------------------------------------------
 
 
-def _check_trace(layout: Layout, a: tuple[int, int], b: tuple[int, int]) -> None:
+def _check_trace(
+    layout: Layout, a: tuple[int, int], b: tuple[int, int], side: JumperSide = JumperSide.BOTTOM
+) -> None:
     if layout.board_type != BoardType.PERFBOARD:
         raise ConflictError("Only a perfboard has traces: its pads aren't joined otherwise")
+    if side == JumperSide.TOP and not layout.double_sided:
+        raise ConflictError(
+            "This perfboard has copper on the bottom only: a trace on top needs a "
+            "double-sided board (set double_sided on the layout)"
+        )
     if a == b:
         raise ConflictError("A trace needs two different holes")
     if a[0] != b[0] and a[1] != b[1]:
@@ -623,7 +657,7 @@ def add_traces(
 ) -> Layout:
     layout = get_layout(session, layout_id)
     for item in items:
-        _check_trace(layout, (item.a_strip, item.a_hole), (item.b_strip, item.b_hole))
+        _check_trace(layout, (item.a_strip, item.a_hole), (item.b_strip, item.b_hole), item.side)
     revisions.before_change(layout, claude)
     layout.traces.extend(Trace(**item.model_dump()) for item in items)
     _touch(layout)
@@ -646,7 +680,7 @@ def update_trace(
     changes = data.model_dump(exclude_unset=True, exclude_none=True)
     a = (changes.get("a_strip", trace.a_strip), changes.get("a_hole", trace.a_hole))
     b = (changes.get("b_strip", trace.b_strip), changes.get("b_hole", trace.b_hole))
-    _check_trace(layout, a, b)
+    _check_trace(layout, a, b, changes.get("side", trace.side))
     revisions.before_change(layout, claude)
     for field, value in changes.items():
         setattr(trace, field, value)

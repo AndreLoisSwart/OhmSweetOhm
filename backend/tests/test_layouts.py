@@ -1019,3 +1019,88 @@ def test_resize_breadboard_only_holes(api, library):
     assert api.patch(f"/api/layouts/{bb['id']}", json={"strips": 20}).status_code == 409
     out = ok(api.patch(f"/api/layouts/{bb['id']}", json={"holes": 40}))
     assert (out["strips"], out["holes"]) == (14, 40)
+
+
+# Double-sided perfboard (step 28) -----------------------------------------------------------
+
+
+def top_trace(api, lid, a, b, side="top"):
+    (a_strip, a_hole), (b_strip, b_hole) = a, b
+    return api.post(
+        f"/api/layouts/{lid}/traces",
+        json={
+            "a_strip": a_strip,
+            "a_hole": a_hole,
+            "b_strip": b_strip,
+            "b_hole": b_hole,
+            "side": side,
+        },
+    )
+
+
+def test_double_sided_only_on_perfboard(api, library):
+    design, layout = perfboard_leds(api, library)
+    lid = layout["id"]
+    assert layout["double_sided"] is False
+    # Single-sided: no copper on top.
+    assert top_trace(api, lid, (1, 5), (1, 8)).status_code == 409
+    res = api.post(
+        f"/api/designs/{design['id']}/layouts",
+        json={"name": "s", "board_type": "stripboard", "double_sided": True},
+    )
+    assert res.status_code == 409
+    both = new_layout(api, design, board_type="perfboard", double_sided=True)
+    assert both["double_sided"] is True
+    # Turned on later, and off again while nothing is on top.
+    assert ok(api.patch(f"/api/layouts/{lid}", json={"double_sided": True}))["double_sided"]
+    assert not ok(api.patch(f"/api/layouts/{lid}", json={"double_sided": False}))["double_sided"]
+
+
+def test_top_traces_join_like_bottom_ones(api, library):
+    design, _ = perfboard_leds(api, library)
+    layout = new_layout(api, design, board_type="perfboard", double_sided=True)
+    lid = layout["id"]
+    layout = place(api, layout, design, a=(1, 2), b=(4, 2))
+    missing = layout["stats"]["missing"]
+    assert missing == 2
+    # Plated through: a top trace joins the same pads a bottom one would.
+    layout = ok(top_trace(api, lid, (1, 2), (4, 2)))
+    layout = ok(top_trace(api, lid, (1, 3), (4, 3), side="bottom"))
+    assert layout["stats"]["missing"] == 0
+    assert [t["side"] for t in layout["traces"]] == ["top", "bottom"]
+    # Between the LEDs the top trace runs under their bodies; their own pins are fine.
+    blocked = next(c for c in layout["checks"] if c["id"] == "top_trace_blocked")
+    assert blocked["holes"] == ["B2", "C2"] and "a and b" in blocked["message"]
+    # Can't turn it single-sided while a trace is on top.
+    res = api.patch(f"/api/layouts/{lid}", json={"double_sided": False})
+    assert res.status_code == 409 and "A2 → D2" in res.json()["detail"]
+
+    sheet = ok(api.get(f"/api/layouts/{lid}/build-sheet"))
+    assert [t["side"] for t in sheet["traces"]] == ["top", "bottom"]
+    assert any(s.startswith("Lay the top traces first") for s in sheet["steps"])
+    assert any(
+        s.startswith("Turn the board over and lay the bottom traces") for s in sheet["steps"]
+    )
+
+    # A revision keeps each trace's side.
+    session = next(api.app.dependency_overrides[get_session]())
+    service.add_traces(
+        session, lid, [TraceIn(a_strip=10, a_hole=1, b_strip=10, b_hole=3)], claude="T"
+    )
+    revs = ok(api.get(f"/api/layouts/{lid}/revisions"))
+    restored = ok(api.post(f"/api/layouts/{lid}/revisions/{revs[0]['id']}/restore"))
+    assert [t["side"] for t in restored["traces"]] == ["top", "bottom"]
+
+
+def test_top_trace_under_a_housing(api, library):
+    design, _ = perfboard_leds(api, library)
+    layout = new_layout(api, design, board_type="perfboard", double_sided=True)
+    lid = layout["id"]
+    ok(api.post(f"/api/layouts/{lid}/connectors", json={"pin_count": 2, "strip": 10, "hole": 5}))
+    # Along the connector's row, under its housing: blocked on top, fine underneath.
+    layout = ok(top_trace(api, lid, (10, 3), (10, 8)))
+    blocked = next(c for c in layout["checks"] if c["id"] == "top_trace_blocked")
+    assert "J1" in blocked["message"] and "J5" in blocked["holes"]
+    tid = layout["traces"][0]["id"]
+    moved = ok(api.patch(f"/api/layouts/{lid}/traces/{tid}", json={"side": "bottom"}))
+    assert "top_trace_blocked" not in check_ids(moved)

@@ -78,6 +78,8 @@ class JumperView(BaseModel):
 class TraceView(BaseModel):
     a: str
     b: str
+    # bottom, or top on a double-sided perfboard.
+    side: JumperSide
     pads: int
     # The design nets it carries; short: it joins pins the design keeps apart.
     nets: list[str]
@@ -122,6 +124,8 @@ class LayoutView(LayoutCheckView):
     strips: int
     holes: int
     pitch_mm: float
+    # A perfboard with copper on both sides, plated through: traces can go on top.
+    double_sided: bool
     # The board it's built on: a Shelf-help item id.
     shelf_item_id: int | None
     # The board as text: see the legend at its end.
@@ -192,6 +196,8 @@ class JumperAdd(BaseModel):
 class TraceAdd(BaseModel):
     a: str
     b: str
+    # top only on a double-sided perfboard.
+    side: JumperSide = JumperSide.BOTTOM
 
 
 class ConnectorAdd(BaseModel):
@@ -252,6 +258,7 @@ def layout_view(layout: Layout) -> LayoutView:
         strips=layout.strips,
         holes=layout.holes,
         pitch_mm=pitch,
+        double_sided=layout.double_sided,
         shelf_item_id=layout.shelf_item_id,
         picture=picture.render(board),
         build_steps=steps.steps,
@@ -288,7 +295,9 @@ def layout_view(layout: Layout) -> LayoutView:
             for j in layout.jumpers
         ],
         traces=[
-            TraceView(a=t.a, b=t.b, pads=t.pads, nets=t.nets, short=t.short, step=t.step)
+            TraceView(
+                a=t.a, b=t.b, side=t.side, pads=t.pads, nets=t.nets, short=t.short, step=t.step
+            )
             for t in (layouts._trace_out(board, t, steps.traces.get(t.id)) for t in layout.traces)
         ],
         connectors=[
@@ -368,12 +377,15 @@ def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, R
         strips: int | None = None,
         holes: int | None = None,
         pitch_mm: float | None = None,
+        double_sided: bool = False,
         shelf_item_id: int | None = None,
     ) -> LayoutView:
         """A new protoboard layout of the design. A stripboard is 24 strips of 37 holes
         unless sized (ask the user the size of theirs); a breadboard pattern is 14 rows
         of 62; a perfboard (a pad per hole, nothing joined) is 24 × 30 unless sized.
         pitch_mm is the hole spacing, 2.54 unless the user's board differs.
+        double_sided (perfboard only): copper on both sides, plated through, so each
+        pad is joined top to bottom and traces can run on either side.
         shelf_item_id is the board on the shelf: a Shelf-help item tagged protoboard,
         looked up there first, since this app can't check it."""
         data = LayoutCreate(
@@ -382,6 +394,7 @@ def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, R
             strips=strips,
             holes=holes,
             pitch_mm=pitch_mm,
+            double_sided=double_sided,
             shelf_item_id=shelf_item_id,
         )
         with open_session() as session:
@@ -394,9 +407,12 @@ def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, R
         shelf_item_id: int | None = None,
         strips: int | None = None,
         holes: int | None = None,
+        double_sided: bool | None = None,
     ) -> LayoutView:
         """Renames the layout, links the Shelf-help board it's built on (0 unlinks; look
-        the id up in Shelf-help first), or resizes it. Only the fields given change.
+        the id up in Shelf-help first), resizes it, or marks a perfboard double-sided
+        (plated through; turning it off is refused while traces are on top). Only the
+        fields given change.
 
         Resizing (strips, holes) keeps A1 where it is: strips are added or removed at the
         bottom (the last letters) and holes at the right (the highest numbers), and
@@ -414,6 +430,8 @@ def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, R
             fields["strips"] = strips
         if holes is not None:
             fields["holes"] = holes
+        if double_sided is not None:
+            fields["double_sided"] = double_sided
         size = [f"{n} {what}" for n, what in ((strips, "strips"), (holes, "holes")) if n]
         summary = f"Before resizing the board to {' and '.join(size)}" if size else None
         with open_session() as session:
@@ -528,12 +546,18 @@ def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, R
         """Perfboard copper: each trace joins every pad from a to b, along a row (A2 to
         A9) or down a column (A2 to F2), never diagonally. Neighbouring pads are bridged
         with solder, longer runs are tinned wire. Bend a path with traces sharing an end.
-        Keep traces off other nets' pads: a trace joins everything on its pads."""
+        Keep traces off other nets' pads: a trace joins everything on its pads.
+        On a double-sided perfboard a trace can go on top (side top): it joins the same
+        pads, since the holes are plated through, but can't run under a soldered part's
+        body, a connector's housing or a socketed part's header. Use the top to keep
+        the bottom clear, not to cross another net: crossing at a pad joins them."""
         with open_session() as session:
             items = []
             for t in traces:
                 a, b = _hole(t.a), _hole(t.b)
-                items.append(TraceIn(a_strip=a[0], a_hole=a[1], b_strip=b[0], b_hole=b[1]))
+                items.append(
+                    TraceIn(a_strip=a[0], a_hole=a[1], b_strip=b[0], b_hole=b[1], side=t.side)
+                )
             summary = (
                 "Added trace"
                 + ("s " if len(traces) > 1 else " ")

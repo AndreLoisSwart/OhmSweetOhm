@@ -204,7 +204,13 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
     const a = jumperStart
     setJumperStart(end)
     actions
-      .addTrace({ a_strip: a.strip, a_hole: a.hole, b_strip: end.strip, b_hole: end.hole })
+      .addTrace({
+        a_strip: a.strip,
+        a_hole: a.hole,
+        b_strip: end.strip,
+        b_hole: end.hole,
+        side: layout.double_sided && !flipped ? 'top' : 'bottom',
+      })
       // Refused (shown by the mutation): carry on from where the run started.
       .catch(() => setJumperStart(a))
   }
@@ -617,6 +623,7 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
                 onTool={chooseTool}
                 canCut={layout.board_type === 'stripboard'}
                 canTrace={layout.board_type === 'perfboard'}
+                doubleSided={layout.double_sided}
                 flipped={flipped}
                 jumperStarted={jumperStart !== null}
                 connector={connector}

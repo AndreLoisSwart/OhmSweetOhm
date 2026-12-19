@@ -14,5 +14,6 @@ export interface LayoutUpdate {
   pitch_mm?: number | null;
   strips?: number | null;
   holes?: number | null;
+  double_sided?: boolean | null;
   shelf_item_id?: number | null;
 }

@@ -56,6 +56,8 @@ class SheetTrace:
     # "solder bridge" between neighbouring pads, else "tinned wire".
     kind: str
     mm: float
+    # bottom, or top (the component side of a double-sided perfboard).
+    side: str = "bottom"
 
 
 @dataclass
@@ -174,6 +176,7 @@ def build(layout: Layout) -> Sheet:
                 pads=pads,
                 kind=trace_kind(pads),
                 mm=round((pads - 1) * pitch, 1),
+                side=t.side.value,
             )
         )
 
@@ -263,6 +266,11 @@ def build(layout: Layout) -> Sheet:
         steps.append(f"Turn the board over and make the {len(sheet_cuts)} cuts (copper side)")
     if not perfboard and any(j.side == "bottom" for j in jumpers):
         steps.append("Solder the bottom links on the copper side")
+    if any(t.side == "top" for t in traces):
+        steps.append(
+            "Lay the top traces first (component side), before anything covers their pads: "
+            "bridge neighbouring pads with solder, tinned wire along longer runs"
+        )
     if any(j.side == "top" for j in jumpers):
         steps.append("Fit and solder the top jumpers, shortest first")
     if any(p.on_board and p.mount == "soldered" for p in parts):
@@ -271,10 +279,11 @@ def build(layout: Layout) -> Sheet:
         steps.append("Solder the female headers for the socketed modules")
     if connectors:
         steps.append("Solder the connectors, pin 1 where marked")
-    if traces:
+    if any(t.side == "bottom" for t in traces):
+        both = any(t.side == "top" for t in traces)
         steps.append(
-            "Turn the board over and lay the traces: bridge neighbouring pads with solder, "
-            "and solder tinned wire to every pad along longer runs"
+            f"Turn the board over and lay the {'bottom ' if both else ''}traces: bridge "
+            "neighbouring pads with solder, and solder tinned wire to every pad along longer runs"
         )
     if perfboard and any(j.side == "bottom" for j in jumpers):
         steps.append(
@@ -336,9 +345,12 @@ def as_text(sheet: Sheet) -> str:
         ]
         out.append("")
     if sheet.traces:
-        out += ["## Traces (copper side)"]
+        sides = {t.side for t in sheet.traces}
+        out += ["## Traces" + (" (copper side)" if sides == {"bottom"} else "")]
         out += [
-            f"- [ ] T{t.number}. {t.a} → {t.b}, {t.pads} pads, {t.kind}"
+            f"- [ ] T{t.number}. {t.a} → {t.b}, "
+            + (f"{t.side}, " if sides != {"bottom"} else "")
+            + f"{t.pads} pads, {t.kind}"
             + (f" ({t.mm:g} mm)" if t.kind == "tinned wire" else "")
             for t in sheet.traces
         ]

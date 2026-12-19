@@ -4,6 +4,7 @@
  * Ohm Sweet Ohm
  * OpenAPI spec version: 0.1.0
  */
+import type { JumperSide } from './jumperSide';
 
 /**
  * A perfboard trace: along a row or down a column, joining every pad between.
@@ -29,4 +30,5 @@ export interface TraceIn {
      * @maximum 300
      */
   b_hole: number;
+  side?: JumperSide;
 }

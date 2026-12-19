@@ -144,7 +144,9 @@ designs carry Shelf-help ids (shelf_item_id, shelf_project_id).
 - On a perfboard there are no strips or cuts: join pins with add_traces (along a row or
   down a column, joining every pad on the way; bend a path with traces sharing an end)
   and use jumpers, which join only their ends, to hop over other nets. Keep traces and
-  bare bottom jumpers off other nets' pads.
+  bare bottom jumpers off other nets' pads. A double-sided perfboard (double_sided) is
+  plated through: a trace with side top joins the same pads, so use the top to keep
+  the bottom clear, not to cross a net, and keep it out from under bodies and housings.
 - Every change you make to a design or layout saves a revision first, so the user can undo it from
   History in the app. Nothing can be deleted through these tools (parts, pins, designs,
   tags); ask the user to do that in the app. Notes and descriptions can only be added to.

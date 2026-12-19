@@ -126,6 +126,7 @@ Attachment   id, original_filename, mime_type, size, stored_path, created_at,
 Layout         id, design_id → Design, name, board_type (stripboard | breadboard |
                perfboard),
                strips, holes, pitch_mm (hole spacing, 2.54 unless set),
+               double_sided (perfboard only, default false),
                shelf_item_id (nullable: the board on the shelf),
                notes, created_at, updated_at
 LayoutPart     id, layout_id → Layout, placement_id → Placement (unique per layout),
@@ -135,7 +136,7 @@ Cut            id, layout_id, strip, hole, between
 Jumper         id, layout_id, a_strip, a_hole, b_strip, b_hole, side (top | bottom),
                insulated, color
 Trace          id, layout_id, a_strip, a_hole, b_strip, b_hole (perfboard only; along a
-               row or down a column)
+               row or down a column), side (top | bottom; top only when double-sided)
 Connector      id, layout_id, ref (unique per layout), type (header_male |
                header_female | jst_xh | screw_508), pin_count, strip, hole, rotation,
                color (nullable)
@@ -153,6 +154,7 @@ LayoutRevision id, layout_id, created_at, author, summary, snapshot (JSON)
 - **A layout's `pitch_mm` sets its grid:** footprints (in mm) land on holes that far apart, within 0.1 mm. A breadboard pattern is always 2.54.
 - **Board types** (step 21 added perfboard): a stripboard's copper runs along each strip and can be cut; a breadboard pattern has fixed rails and columns of five, 14 rows at 2.54 mm; a perfboard has a pad per hole and nothing joined: its **traces** join every pad from end to end (solder bridges between neighbouring pads, tinned wire along longer runs), and its jumpers, top or bottom, join only their ends. On a stripboard or breadboard pattern a bare bottom link still joins every strip it lies across. Only a stripboard can be cut; only a perfboard has traces (step 22, 2026-11-21: its straight bare bottom links and solder bridges became traces, and older revisions convert the same way when restored). New layouts default to 24 × 37, 14 × 62 and 24 × 30.
 - **Resizing** (step 27, 2026-12-19): `strips` and `holes` can change after creation. A1 stays put: strips are added or removed at the bottom and holes at the right, and nothing moves, so the same hole keeps its label. A shrink is refused if anything on the board now would end up off it (a placed part's pin, a cut, or the hole after a between cut, either end of a jumper or trace, a connector's pin), naming each and the smallest size that fits; anything already off the edge is left to the off-edge check. A breadboard pattern keeps its 14 rows. The size is in a layout revision (older snapshots without it keep the current size), so restoring and the board's undo bring it back.
+- **Double-sided perfboard** (step 28, 2026-12-19): copper on both sides, **plated through**: one pad per hole, joined top to bottom. So a trace joins the same pads whichever side it's on, nets and board connectivity don't change, and a top and a bottom trace through one pad are joined (the top can't be used to cross another net). The side only matters physically: a top trace can't run under a soldered part's body (its own pin holes are fine), a connector's housing, or a socketed part's pin holes, which its header covers (`top_trace_blocked`); the build sheet lays top traces first, before the parts, and the copper-side print shows only bottom traces. Only a perfboard can be double-sided; a top trace on a single-sided one is refused, and so is making a board single-sided while it has top traces. `double_sided` and each trace's side are in a layout revision; restoring onto a single-sided board puts top traces on the bottom. An unplated double-sided board (each side its own copper, a pin joining only the side it's soldered on) would need two pads per hole and isn't modelled.
 - **A layout's `shelf_item_id` is the board it's built on:** a Shelf-help item, tagged `protoboard` there, as on parts never checked here. There's no board library; each board size the user owns is its own Shelf-help item, which holds its stock. The size, type and pitch stay on the layout. It's not part of a layout revision, like the name and notes (the size is).
 - **A placement with no `LayoutPart` isn't placed yet.** Removing a placement from the design removes it from its layouts, and deleting a design deletes its layouts.
 

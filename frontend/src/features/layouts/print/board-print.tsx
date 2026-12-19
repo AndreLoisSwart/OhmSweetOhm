@@ -191,27 +191,30 @@ export const BoardPrint = forwardRef<
     })
 
   /** Traces: solder along every pad they run over, numbered T1, T2… on the cuts drawing. */
-  const traces = (numbered: boolean) =>
-    layout.traces.map((t) => (
-      <g key={`t${t.id}`}>
-        <line
-          x1={x(t.a_hole)}
-          y1={y(t.a_strip)}
-          x2={x(t.b_hole)}
-          y2={y(t.b_strip)}
-          stroke={numbered ? '#888' : '#bbb'}
-          strokeWidth={p * 0.45}
-          strokeLinecap="round"
-        />
-        {numbered &&
-          numberTag(
-            (x(t.a_hole) + x(t.b_hole)) / 2,
-            (y(t.a_strip) + y(t.b_strip)) / 2 - (t.a_strip === t.b_strip ? p * 0.7 : 0),
-            `T${traceNumber.get(t.id) ?? 0}`,
-            `tn${t.id}`,
-          )}
-      </g>
-    ))
+  // A double-sided board's top traces are drawn on the component side, the rest underneath.
+  const traces = (numbered: boolean, side: 'top' | 'bottom' = 'bottom') =>
+    layout.traces
+      .filter((t) => t.side === side)
+      .map((t) => (
+        <g key={`t${t.id}`}>
+          <line
+            x1={x(t.a_hole)}
+            y1={y(t.a_strip)}
+            x2={x(t.b_hole)}
+            y2={y(t.b_strip)}
+            stroke={numbered ? '#888' : '#bbb'}
+            strokeWidth={p * 0.45}
+            strokeLinecap="round"
+          />
+          {numbered &&
+            numberTag(
+              (x(t.a_hole) + x(t.b_hole)) / 2,
+              (y(t.a_strip) + y(t.b_strip)) / 2 - (t.a_strip === t.b_strip ? p * 0.7 : 0),
+              `T${traceNumber.get(t.id) ?? 0}`,
+              `tn${t.id}`,
+            )}
+        </g>
+      ))
 
   /** A ring at every joint: each leg, connector pin and top jumper end. */
   const joints = [
@@ -416,6 +419,7 @@ export const BoardPrint = forwardRef<
 
       {view === 'component' && (
         <>
+          {traces(true, 'top')}
           {/* Parts: outline, legs (pin 1 square). */}
           {onBoard.map((part) => (
             <g key={part.placement_id}>

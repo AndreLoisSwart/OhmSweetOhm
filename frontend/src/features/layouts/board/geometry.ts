@@ -186,6 +186,7 @@ export function snapshotOf(layout: LayoutDetail): LayoutSnapshot {
   return {
     strips: layout.strips,
     holes: layout.holes,
+    double_sided: layout.double_sided,
     parts: layout.parts.map((p: LayoutPartOut) => ({
       placement_id: p.placement_id,
       ref: p.ref,
@@ -206,11 +207,12 @@ export function snapshotOf(layout: LayoutDetail): LayoutSnapshot {
       insulated: j.insulated,
       color: j.color,
     })),
-    traces: layout.traces.map(({ a_strip, a_hole, b_strip, b_hole }) => ({
+    traces: layout.traces.map(({ a_strip, a_hole, b_strip, b_hole, side }) => ({
       a_strip,
       a_hole,
       b_strip,
       b_hole,
+      side,
     })),
     connectors: layout.connectors.map((c) => ({
       ref: c.ref,
