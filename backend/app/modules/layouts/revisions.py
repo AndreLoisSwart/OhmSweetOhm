@@ -40,6 +40,8 @@ SESSION_SUMMARY = "Before editing on the board"
 
 def snapshot_of(layout: Layout) -> LayoutSnapshot:
     return LayoutSnapshot(
+        strips=layout.strips,
+        holes=layout.holes,
         parts=[
             PartSnapshot(
                 placement_id=p.placement_id,
@@ -161,6 +163,8 @@ def apply_snapshot(session: Session, layout: Layout, snapshot: LayoutSnapshot) -
                 )
             )
         layout.connectors.append(connector)
+    if snapshot.strips and snapshot.holes:
+        layout.strips, layout.holes = snapshot.strips, snapshot.holes
     layout.updated_at = utcnow()
 
 

@@ -184,6 +184,8 @@ export const nextRotation = (rotation: number) => ((rotation + 90) % 360) as Tur
 /** The whole layout as the snapshot the API takes back: the canvas's undo. */
 export function snapshotOf(layout: LayoutDetail): LayoutSnapshot {
   return {
+    strips: layout.strips,
+    holes: layout.holes,
     parts: layout.parts.map((p: LayoutPartOut) => ({
       placement_id: p.placement_id,
       ref: p.ref,

@@ -56,9 +56,14 @@ class LayoutUpdate(BaseModel):
     notes: str | None = None
     # Changing it re-reads every footprint on the new grid: parts may come off it.
     pitch_mm: Pitch | None = None
+    # Resizing keeps A1 where it is: strips come and go at the bottom, holes at the
+    # right. Nothing moves; a shrink that would leave something off the board is refused.
+    # A breadboard pattern's 14 rows are fixed.
+    strips: Annotated[int, Field(ge=2, le=100)] | None = None
+    holes: Annotated[int, Field(ge=2, le=200)] | None = None
     shelf_item_id: int | None = None
 
-    _not_null = field_validator("name", "notes", "pitch_mm")(reject_null)
+    _not_null = field_validator("name", "notes", "pitch_mm", "strips", "holes")(reject_null)
 
 
 class PartPlace(BaseModel):
@@ -221,6 +226,9 @@ class LayoutSnapshot(BaseModel):
     # links were its traces then, and become traces when it's restored.
     traces: list[TraceSnapshot] | None = None
     connectors: list[ConnectorSnapshot] = []
+    # The board's size (step 27). Null in older snapshots: restoring keeps the size.
+    strips: int | None = None
+    holes: int | None = None
 
 
 # Answers -------------------------------------------------------------------------------

@@ -5,7 +5,7 @@ import pytest
 from app.core.db import get_session
 from app.modules.layouts import service
 from app.modules.layouts.board import label, parse_label, rotate, to_steps
-from app.modules.layouts.schemas import CutIn, TraceIn
+from app.modules.layouts.schemas import CutIn, LayoutUpdate, TraceIn
 
 
 @pytest.fixture
@@ -964,3 +964,58 @@ def test_rails_force_jumper_colours_and_mark_connector_pins(api, library):
     assert colours["A30"] == "red"
     sheet = ok(api.get(f"/api/layouts/{lid}/build-sheet"))
     assert {j["a"]: j["color"] for j in sheet["jumpers"]}["A30"] == "red"
+
+
+# Resizing (step 27) -------------------------------------------------------------------------
+
+
+def test_resize_keeps_a1_and_refuses_stranding(api, library):
+    design, layout = two_leds(api, library)
+    lid = layout["id"]
+    # a stands across strips A–B at hole 2; b across J–K at hole 20.
+    place(api, layout, design, a=(1, 2, 90), b=(10, 20, 90))
+    ok(
+        api.post(
+            f"/api/layouts/{lid}/jumpers",
+            json={"a_strip": 2, "a_hole": 2, "b_strip": 2, "b_hole": 25},
+        )
+    )
+    ok(
+        api.post(
+            f"/api/layouts/{lid}/cuts", json={"cuts": [{"strip": 5, "hole": 28, "between": True}]}
+        )
+    )
+    before = pins_at(ok(api.get(f"/api/layouts/{lid}")))
+
+    grown = ok(api.patch(f"/api/layouts/{lid}", json={"strips": 30, "holes": 50}))
+    assert (grown["strips"], grown["holes"]) == (30, 50)
+    assert pins_at(grown) == before  # nothing moves
+
+    res = api.patch(f"/api/layouts/{lid}", json={"strips": 8, "holes": 20})
+    assert res.status_code == 409
+    msg = res.json()["detail"]
+    assert "b reaches strip K" in msg
+    assert "jumper B2 → B25 reaches hole 25" in msg
+    assert "cut E28-29 reaches hole 29" in msg
+    assert "at least 11 × 29" in msg
+    assert ok(api.get(f"/api/layouts/{lid}"))["strips"] == 30  # unchanged
+
+    fits = ok(api.patch(f"/api/layouts/{lid}", json={"strips": 11, "holes": 29}))
+    assert (fits["strips"], fits["holes"]) == (11, 29)
+    assert "layout_off_edge" not in check_ids(fits)
+
+    # Claude's resize saves a revision, and restoring it brings the old size back.
+    session = next(api.app.dependency_overrides[get_session]())
+    service.update_layout(session, lid, LayoutUpdate(holes=40), claude="Resize")
+    revs = ok(api.get(f"/api/layouts/{lid}/revisions"))
+    assert revs[0]["summary"] == "Resize"
+    restored = ok(api.post(f"/api/layouts/{lid}/revisions/{revs[0]['id']}/restore"))
+    assert (restored["strips"], restored["holes"]) == (11, 29)
+
+
+def test_resize_breadboard_only_holes(api, library):
+    design, _ = two_leds(api, library)
+    bb = new_layout(api, design, board_type="breadboard")
+    assert api.patch(f"/api/layouts/{bb['id']}", json={"strips": 20}).status_code == 409
+    out = ok(api.patch(f"/api/layouts/{bb['id']}", json={"holes": 40}))
+    assert (out["strips"], out["holes"]) == (14, 40)

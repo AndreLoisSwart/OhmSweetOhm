@@ -5794,6 +5794,28 @@
             "type": "array",
             "title": "Connectors",
             "default": []
+          },
+          "strips": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strips"
+          },
+          "holes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holes"
           }
         },
         "type": "object",
@@ -5971,6 +5993,32 @@
               }
             ],
             "title": "Pitch Mm"
+          },
+          "strips": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 2.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strips"
+          },
+          "holes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 2.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holes"
           },
           "shelf_item_id": {
             "anyOf": [

@@ -104,6 +104,9 @@ export function useLayoutActions(layoutId: number) {
     return {
       // Not part of undo: the name and notes aren't in a snapshot.
       update: (data: LayoutUpdate) => updateLayout.mutateAsync({ layoutId, data }),
+      // The size is in a snapshot, so a resize can be undone.
+      resize: (strips: number, holes: number) =>
+        step(() => updateLayout.mutateAsync({ layoutId, data: { strips, holes } })),
       place: (parts: PartPlace[]) =>
         step(() => placeParts.mutateAsync({ layoutId, data: { parts } })),
       unplace: (placementId: number) =>

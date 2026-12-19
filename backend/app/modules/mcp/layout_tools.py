@@ -389,18 +389,37 @@ def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, R
 
     @tool(WRITE)
     def update_layout(
-        layout_id: int, name: str | None = None, shelf_item_id: int | None = None
+        layout_id: int,
+        name: str | None = None,
+        shelf_item_id: int | None = None,
+        strips: int | None = None,
+        holes: int | None = None,
     ) -> LayoutView:
-        """Renames the layout, or links the Shelf-help board it's built on (0 unlinks;
-        look the id up in Shelf-help first). Only the fields given change. Saves no
-        revision: a layout revision holds what's on the board."""
+        """Renames the layout, links the Shelf-help board it's built on (0 unlinks; look
+        the id up in Shelf-help first), or resizes it. Only the fields given change.
+
+        Resizing (strips, holes) keeps A1 where it is: strips are added or removed at the
+        bottom (the last letters) and holes at the right (the highest numbers), and
+        nothing on the board moves. A breadboard pattern's 14 rows are fixed. A shrink
+        that would leave a part's pin, a cut, a jumper or trace end, or a connector off
+        the board is refused, naming each one and the smallest size that fits: move them
+        towards A1 first, or pick a bigger size. To make room at the top or left, resize
+        and then move the parts. A resize saves a revision first; a rename doesn't."""
         fields: dict = {}
         if name is not None:
             fields["name"] = name
         if shelf_item_id is not None:
             fields["shelf_item_id"] = shelf_item_id or None
+        if strips is not None:
+            fields["strips"] = strips
+        if holes is not None:
+            fields["holes"] = holes
+        size = [f"{n} {what}" for n, what in ((strips, "strips"), (holes, "holes")) if n]
+        summary = f"Before resizing the board to {' and '.join(size)}" if size else None
         with open_session() as session:
-            return layout_view(layouts.update_layout(session, layout_id, LayoutUpdate(**fields)))
+            return layout_view(
+                layouts.update_layout(session, layout_id, LayoutUpdate(**fields), claude=summary)
+            )
 
     @tool(READ)
     def get_layout(layout_id: int) -> LayoutView:

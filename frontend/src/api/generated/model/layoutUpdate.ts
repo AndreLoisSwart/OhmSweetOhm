@@ -12,5 +12,7 @@ export interface LayoutUpdate {
   name?: string | null;
   notes?: string | null;
   pitch_mm?: number | null;
+  strips?: number | null;
+  holes?: number | null;
   shelf_item_id?: number | null;
 }

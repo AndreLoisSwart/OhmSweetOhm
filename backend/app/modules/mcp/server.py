@@ -125,6 +125,9 @@ designs carry Shelf-help ids (shelf_item_id, shelf_project_id).
 - Boards are Shelf-help items tagged protoboard, one per size. Before create_layout,
   look them up, suggest one that's in stock and fits, ask the user the size of the
   piece they'll use, and store its id (shelf_item_id).
+- Resizing a layout (update_layout strips, holes) keeps A1 fixed: strips come and go at
+  the bottom, holes at the right, and nothing moves. A shrink that would strand
+  anything is refused with what's in the way and the smallest size that fits.
 - Laying out a board: get_layout and read its picture and legend. Place the board
   (ESP32, Nano) first, then cut_between_rows for it. Put each part near the pins it
   joins, turning it so different nets land on different strips. Decide with the user

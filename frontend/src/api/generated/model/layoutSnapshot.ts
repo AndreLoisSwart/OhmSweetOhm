@@ -16,4 +16,6 @@ export interface LayoutSnapshot {
   jumpers?: JumperSnapshot[];
   traces?: TraceSnapshot[] | null;
   connectors?: ConnectorSnapshot[];
+  strips?: number | null;
+  holes?: number | null;
 }

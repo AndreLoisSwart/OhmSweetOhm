@@ -344,17 +344,82 @@ def _touch(layout: Layout) -> None:
     layout.updated_at = utcnow()
 
 
-def update_layout(session: Session, layout_id: int, data: LayoutUpdate) -> Layout:
+def update_layout(
+    session: Session, layout_id: int, data: LayoutUpdate, claude: str | None = None
+) -> Layout:
     layout = get_layout(session, layout_id)
     changes = data.model_dump(exclude_unset=True)
     if "pitch_mm" in changes:
         _check_pitch(layout.board_type, changes["pitch_mm"])
         changes["pitch_mm"] = round(changes["pitch_mm"], 2)
+    strips = changes.pop("strips", layout.strips)
+    holes = changes.pop("holes", layout.holes)
+    if (strips, holes) != (layout.strips, layout.holes):
+        _check_resize(layout, strips, holes)
+        revisions.before_change(layout, claude)
+        layout.strips, layout.holes = strips, holes
     for field, value in changes.items():
         setattr(layout, field, value)
     _touch(layout)
     session.commit()
     return layout
+
+
+def _board_items(layout: Layout) -> list[tuple[str, list[boards.Cell]]]:
+    """Everything that has to stay on the board, by name, with the holes it uses: placed
+    parts' pins, cuts (one between holes needs the hole after it too), both ends of each
+    jumper and trace, and connectors' pins."""
+    pitch = layout.pitch_mm
+    items: list[tuple[str, list[boards.Cell]]] = []
+    for lp in layout.parts:
+        if lp.on_board and lp.strip is not None and lp.hole is not None:
+            items.append((lp.placement.ref, [p.cell for p in boards.place_part(lp, pitch).pins]))
+    for c in layout.cuts:
+        name = f"cut {label((c.strip, c.hole))}" + (f"-{c.hole + 1}" if c.between else "")
+        items.append((name, [(c.strip, c.hole + 1 if c.between else c.hole)]))
+    for kind, links in (("jumper", layout.jumpers), ("trace", layout.traces)):
+        for link in links:
+            a, b = boards.ends(link)
+            items.append((f"{kind} {label(a)} → {label(b)}", [a, b]))
+    for connector in layout.connectors:
+        items.append((connector.ref, connector_cells(connector, pitch)))
+    return items
+
+
+def _check_resize(layout: Layout, strips: int, holes: int) -> None:
+    """A resize keeps A1 where it is: strips come and go at the bottom, holes at the
+    right, and nothing moves. A shrink that would leave anything that's on the board now
+    off it is refused, naming what's in the way and the smallest size that fits.
+    Anything already off the edge stays as it is (the off-edge check names it)."""
+    if layout.board_type == BoardType.BREADBOARD and strips != layout.strips:
+        raise ConflictError(
+            f"A breadboard pattern always has {boards.BREADBOARD_STRIPS} rows: only its "
+            "holes can change"
+        )
+    need_strips = need_holes = 2
+    blocked: list[str] = []
+    for name, cells in _board_items(layout):
+        cells = [c for c in cells if _inside(layout, *c)]
+        if not cells:
+            continue
+        top = max(s for s, _ in cells)
+        right = max(h for _, h in cells)
+        need_strips, need_holes = max(need_strips, top), max(need_holes, right)
+        if top > strips or right > holes:
+            reach = []
+            if top > strips:
+                reach.append(f"strip {boards.strip_label(top)}")
+            if right > holes:
+                reach.append(f"hole {right}")
+            blocked.append(f"{name} reaches {' and '.join(reach)}")
+    if blocked:
+        raise ConflictError(
+            f"Can't resize to {strips} × {holes}: the board keeps A1 and gains or loses "
+            "strips at the bottom and holes at the right, and "
+            + "; ".join(blocked)
+            + ". Move them first, or resize to at least "
+            f"{max(strips, need_strips)} × {max(holes, need_holes)}."
+        )
 
 
 def delete_layout(session: Session, layout_id: int) -> None:

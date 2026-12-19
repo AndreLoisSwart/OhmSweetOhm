@@ -107,6 +107,11 @@ Packaging and the canvas are the riskiest parts, so they come first.
     - After first use (2026-12-01): set clearances round every card (wider round boards), a crowded side wrapping round the board's corners, and the earlier parts a step is wired to shown in its diagram (greyed unless boards), with the step's supply and ground wires between parts shown drawn, and stubs only where a net leads to a part not shown. Later (2026-12-04): each step arranged on all its own wires (supply and ground too) with stub room only on sides with stubs, and a supply or ground net that reaches parts not shown teed off its wire, cut and labelled with where it goes (a port), so a step doesn't look like a closed loop.
     - Later, to review after use: an arranged overview instead of the saved positions; stubs on a pin that also has a drawn wire still sit over that wire (the pin now gets room for the wire's label beside the stub's).
 
+**Then: board size and double-sided perfboard** (decided 2026-12-19).
+
+27. **Resize a layout.** `strips` and `holes` on `PATCH /api/layouts/{id}` and MCP `update_layout`. A1 stays fixed: strips come and go at the bottom, holes at the right, nothing moves. A shrink that would leave anything on the board off it is refused, naming what's in the way and the smallest size that fits, so Claude can adjust and retry. The size is part of a layout revision and of the board's undo. A Resize… button in the layout inspector.
+28. **Double-sided perfboard** (plated-through: one pad per hole, both sides joined). `Layout.double_sided` (perfboard only) and `Trace.side`; nets don't change, the side only matters to checks (a top trace can't run under a body or housing), the build sheet and the picture. A checkbox in New layout.
+
 ## Out of scope for phase 1
 
 - Simulation, Wokwi export and firmware generation (see `future-enhancements.md`; firmware support is planned as steps 10–13 above)

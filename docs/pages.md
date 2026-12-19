@@ -183,7 +183,7 @@ The board stays fitted to its space until you pan (drag empty board) or zoom (wh
 - **A selected jumper:** its ends and length, component or copper side, insulated (bottom links), colour, and Remove.
 - **A selected trace:** its ends, pads (a solder bridge or tinned wire), the nets it carries (or that it shorts), Rotate and Remove.
 - **A selected connector:** its type, pin count and pin 1's hole; Rotate and Remove; a picker per pin for what it carries (the off-board parts' pins, or nothing); Add a pin and Remove the last pin; its colour (or none).
-- **Nothing selected:** the layout's name (editable), board, its Shelf-help item id (editable, blank clears it), hole spacing (editable on a stripboard or perfboard; changing it re-reads every footprint, so parts may come off the grid), part counts, connections still to join, cuts, jumpers, traces (perfboard), area used, notes, **Trim dead copper** (stripboard) and Delete layout.
+- **Nothing selected:** the layout's name (editable), board and size with **Resize…** (step 27: strips × holes, A1 fixed, growing and shrinking at the bottom and right; a breadboard pattern only in length; a refused shrink stays open with the reason as a toast; undoable), its Shelf-help item id (editable, blank clears it), hole spacing (editable on a stripboard or perfboard; changing it re-reads every footprint, so parts may come off the grid), part counts, connections still to join, cuts, jumpers, traces (perfboard), area used, notes, **Trim dead copper** (stripboard) and Delete layout.
 
 **The checks bar:**
 - It shows the counts and "N to join", "Nothing on the board yet", or "The board matches the design".

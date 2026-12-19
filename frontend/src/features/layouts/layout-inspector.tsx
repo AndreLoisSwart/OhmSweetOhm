@@ -9,7 +9,7 @@ import {
   Trash2,
   Undo,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router'
 import type {
   ConnectorType,
@@ -29,6 +29,7 @@ import { type Cell, nextRotation } from './board/geometry'
 import { middleOf, turnJumper } from './board/jumper-move'
 import { boardName, isFixed } from './boards'
 import { PitchPicker } from './pitch-picker'
+import { ResizeDialog } from './resize-dialog'
 import { CONNECTOR_TYPES, type Selection } from './board/tools'
 import type { LayoutActions } from './use-layout-actions'
 
@@ -214,8 +215,27 @@ function LayoutDetails({
   onDelete: () => void
 }) {
   const s = layout.stats
+  const [resizing, setResizing] = useState(false)
+  const size = `${boardName(layout.board_type)}, ${layout.strips} × ${layout.holes}`
   const rows: [string, ReactNode][] = [
-    ['Board', `${boardName(layout.board_type)}, ${layout.strips} × ${layout.holes}`],
+    [
+      'Board',
+      readOnly ? (
+        size
+      ) : (
+        <span className="flex flex-wrap items-center gap-1.5">
+          {size}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 px-1.5 text-xs"
+            onClick={() => setResizing(true)}
+          >
+            Resize…
+          </Button>
+        </span>
+      ),
+    ],
     [
       'Hole spacing',
       !isFixed(layout.board_type) && !readOnly ? (
@@ -275,6 +295,12 @@ function LayoutDetails({
           </div>
         ))}
       </dl>
+      <ResizeDialog
+        layout={layout}
+        open={resizing}
+        onOpenChange={setResizing}
+        onResize={actions.resize}
+      />
       <Section title="Notes">
         {readOnly ? (
           <p className="text-sm whitespace-pre-wrap">{layout.notes || '—'}</p>
