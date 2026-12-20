@@ -1,4 +1,4 @@
-import { ChevronDown, CircuitBoard, Plus, Workflow } from 'lucide-react'
+import { Archive, ChevronDown, CircuitBoard, Plus, Workflow } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useCreateLayout, useListLayouts } from '@/api/generated/layouts/layouts'
@@ -18,6 +18,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -214,10 +217,12 @@ export function ViewSwitcher({
 }) {
   const navigate = useNavigate()
   const [creating, setCreating] = useState(false)
-  const { data: layouts = [] } = useListLayouts(designId, {
+  const { data: layouts = [] } = useListLayouts(designId, undefined, {
     query: { refetchInterval: current === null ? 5000 : false },
   })
-  const open = layouts.find((l) => l.id === current)
+  // Archived layouts stay out of the list but can still be opened from a submenu.
+  const { data: archived = [] } = useListLayouts(designId, { archived: true })
+  const open = [...layouts, ...archived].find((l) => l.id === current)
   const Icon = open ? CircuitBoard : Workflow
   const problems = layouts.filter((l) => l.stats.missing || l.check_summary.error).length
 
@@ -257,6 +262,25 @@ export function ViewSwitcher({
               </span>
             </DropdownMenuItem>
           ))}
+          {archived.length > 0 && (
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="text-muted-foreground">
+                <Archive />
+                Archived ({archived.length})
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent className="w-56">
+                {archived.map((layout) => (
+                  <DropdownMenuItem
+                    key={layout.id}
+                    onSelect={() => navigate(`/designs/${designId}/layouts/${layout.id}`)}
+                  >
+                    <CircuitBoard />
+                    <span className="truncate">{layout.name}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          )}
           {!readOnly && (
             <>
               <DropdownMenuSeparator />
@@ -270,7 +294,7 @@ export function ViewSwitcher({
       </DropdownMenu>
       <NewLayoutDialog
         designId={designId}
-        count={layouts.length}
+        count={layouts.length + archived.length}
         open={creating}
         onOpenChange={setCreating}
       />

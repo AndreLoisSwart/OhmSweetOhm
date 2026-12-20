@@ -70,6 +70,7 @@ export * from './layoutUpdate';
 export * from './linkOut';
 export * from './listAttachmentsParams';
 export * from './listDesignsParams';
+export * from './listLayoutsParams';
 export * from './listPartsParams';
 export * from './logicVoltage';
 export * from './mcpToken';

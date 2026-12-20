@@ -31,9 +31,11 @@ def list_designs(
     session: SessionDep,
     q: str | None = None,
     tag_id: Annotated[list[int] | None, Query()] = None,
+    archived: bool = False,
 ) -> list[DesignSummary]:
-    """Most recently changed first. Several tag_id values match any of them."""
-    return [service.summary(d) for d in service.list_designs(session, q, tag_id)]
+    """Most recently changed first. Several tag_id values match any of them. archived:
+    only the archived designs (left out otherwise)."""
+    return [service.summary(d) for d in service.list_designs(session, q, tag_id, archived)]
 
 
 @router.post("", status_code=201)

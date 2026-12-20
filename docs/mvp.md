@@ -128,7 +128,7 @@ Decided (2026-11-07):
 - **Off-the-shelf modules only.** Boards and breakouts, not custom PCBs.
 - **The canvas is a wiring diagram** of module cards, not a realistic breadboard.
 - **The connection list is the data.** The canvas is one view of it.
-- **Claude's permissions:** no deletes through MCP, but Claude may add, change and remove anything inside a design. Every change saves a revision first.
+- **Claude's permissions:** no deletes through MCP, but Claude may add, change and remove anything inside a design or layout. Every change saves a revision first. Designs and layouts can be archived instead of deleted (2026-12-20): hidden from the lists, brought back at any time.
 - **Simulation is phase 2,** through Wokwi's `diagram.json` format rather than a simulator of our own.
 - **Name:** Ohm Sweet Ohm, by coin toss over Current Affairs.
 

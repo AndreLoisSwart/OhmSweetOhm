@@ -2,8 +2,9 @@
 
 Tools call the same service functions as the REST API, so every rule applies and Claude
 sees what the app shows. On top of those, for Claude:
-- Nothing is deleted: no parts, pins, designs, tags or revisions. Inside a design,
-  placements and wires can be removed, since every change saves a revision first.
+- Nothing is deleted: no parts, pins, designs, layouts, tags or revisions. Inside a
+  design or layout, what's on it can be removed, since every change saves a revision
+  first. Designs and layouts can be archived (hidden, and brought back).
 - Free text is append-only: part notes and design descriptions are added to.
 - Parts Claude creates start unverified, and so does any part whose pins Claude changes.
 - None means "leave unchanged": fields can't be cleared through these tools.
@@ -140,6 +141,9 @@ designs carry Shelf-help ids (shelf_item_id, shelf_project_id).
   place_on_board, take them back to not placed with unplace_parts, take out wrong copper
   with uncut, remove_jumpers, remove_traces and remove_connectors (each takes a list),
   or go back with restore_layout_revision. To start over, clear_layout empties the board.
+- Designs and layouts can't be deleted, but they can be archived (update_design or
+  update_layout archived true): hidden from the lists, nothing lost, brought back with
+  archived false. Archive only ones you made, once the user agrees they aren't wanted.
 - Connectors have housings bigger than their pins (`=` in the picture): neighbours may
   touch but not overlap, so two JST-XH in a row need a free hole between them. Rotation
   sets which way a connector faces (down the board at 0); turn screw terminals so their
@@ -153,7 +157,8 @@ designs carry Shelf-help ids (shelf_item_id, shelf_project_id).
   the bottom clear, not to cross a net, and keep it out from under bodies and housings.
 - Every change you make to a design or layout saves a revision first, so the user can undo it from
   History in the app. Nothing can be deleted through these tools (parts, pins, designs,
-  tags); ask the user to do that in the app. Notes and descriptions can only be added to.
+  layouts, tags); ask the user to do that in the app, or archive designs and layouts.
+  Notes and descriptions can only be added to.
 """
 
 READ = ToolAnnotations(readOnlyHint=True)
@@ -162,6 +167,13 @@ WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 REMOVE = ToolAnnotations(readOnlyHint=False, destructiveHint=True)
 
 SessionOpener = Callable[[], AbstractContextManager[Session]]
+
+
+class WireEnds(BaseModel):
+    """A wire by the two pins it joins, either order."""
+
+    a: PinRef
+    b: PinRef
 
 
 class PinHole(BaseModel):
@@ -208,6 +220,8 @@ class DesignView(BaseModel):
     description_md: str
     shelf_project_id: int | None
     firmware_repo: str | None
+    # Hidden from list_designs unless archived is asked for.
+    archived: bool
     tags: list[TagRef]
     updated_at: datetime
     parts: list[PlacedPart]
@@ -273,6 +287,7 @@ def _view(design: Design) -> DesignView:
         description_md=detail.description_md,
         shelf_project_id=detail.shelf_project_id,
         firmware_repo=detail.firmware_repo,
+        archived=detail.archived,
         tags=detail.tags,
         updated_at=detail.updated_at,
         parts=[
@@ -572,13 +587,14 @@ def build_server(open_session: SessionOpener) -> MCPServer:
     @tool(READ)
     def list_designs(
         query: Annotated[str, Field(max_length=200)] | None = None,
+        archived: bool = False,
     ) -> Designs:
         """Designs, most recently changed first, with part count, Shelf-help project id and
-        check counts. query matches names and descriptions."""
+        check counts. query matches names and descriptions. Archived designs are left out;
+        archived true lists only them."""
         with open_session() as session:
-            return Designs(
-                designs=[designs.summary(d) for d in designs.list_designs(session, query)]
-            )
+            found = designs.list_designs(session, query, archived=archived)
+            return Designs(designs=[designs.summary(d) for d in found])
 
     @tool(READ)
     def get_design(design_id: int) -> DesignView:
@@ -614,17 +630,21 @@ def build_server(open_session: SessionOpener) -> MCPServer:
         shelf_project_id: int | None = None,
         firmware_repo: str | None = None,
         tag_ids: list[int] | None = None,
+        archived: bool | None = None,
     ) -> DesignView:
-        """Renames a design, links it to a Shelf-help project or its firmware, or sets its
-        tags. shelf_project_id: 0 unlinks; look the id up in Shelf-help before storing it,
-        since this app can't check it. firmware_repo: where the firmware lives (a local
-        path or a repository URL); an empty string clears it."""
+        """Renames a design, links it to a Shelf-help project or its firmware, sets its
+        tags, or archives it. shelf_project_id: 0 unlinks; look the id up in Shelf-help
+        before storing it, since this app can't check it. firmware_repo: where the
+        firmware lives (a local path or a repository URL); an empty string clears it.
+        archived: true hides it from list_designs, false brings it back; nothing is lost.
+        Archive only a design you made that the user agrees isn't wanted."""
         data = DesignUpdate(
             **_set(
                 name=name,
                 shelf_project_id=shelf_project_id,
                 firmware_repo=firmware_repo,
                 tag_ids=tag_ids,
+                archived=archived,
             )
         )
         with open_session() as session:
@@ -683,15 +703,22 @@ def build_server(open_session: SessionOpener) -> MCPServer:
             )
 
     @tool(REMOVE)
-    def remove_placement(design_id: int, ref: str) -> DesignView:
-        """Removes a placed part and its wires from the design (not from the library).
-        A revision is saved first, so the user can undo it."""
+    def remove_placements(design_id: int, refs: list[str]) -> DesignView:
+        """Removes placed parts and their wires from the design (not from the library), in
+        one change. A revision is saved first, so the user can undo it; nothing is
+        removed unless every ref is found."""
         with open_session() as session:
             design = designs.get_design(session, design_id)
-            placement = designs.placement_by_ref(design, ref)
-            wires = sum(placement.id in (w.a_placement_id, w.b_placement_id) for w in design.wires)
-            summary = f"Removed {placement.ref} and its {wires} wire{'s' if wires != 1 else ''}"
-            return _view(designs.remove_placement(session, design.id, placement.id, claude=summary))
+            placements = [designs.placement_by_ref(design, r) for r in refs]
+            ids = {p.id for p in placements}
+            wires = sum(bool({w.a_placement_id, w.b_placement_id} & ids) for w in design.wires)
+            names = _listed([p.ref for p in placements])
+            summary = f"Removed {names} and {'their' if len(ids) > 1 else 'its'} {wires} wire" + (
+                "s" if wires != 1 else ""
+            )
+            return _view(
+                designs.remove_items(session, design.id, placement_ids=list(ids), claude=summary)
+            )
 
     @tool(WRITE)
     def connect(design_id: int, wires: list[WireIn]) -> DesignView:
@@ -727,13 +754,14 @@ def build_server(open_session: SessionOpener) -> MCPServer:
             return _view(designs.update_wire(session, design.id, wire.id, data, claude=summary))
 
     @tool(REMOVE)
-    def disconnect(design_id: int, a: PinRef, b: PinRef) -> DesignView:
-        """Removes the wire between two pins (either order). A revision is saved first."""
+    def disconnect(design_id: int, wires: list[WireEnds]) -> DesignView:
+        """Removes wires, each by the two pins it joins (either order), in one change. A
+        revision is saved first; nothing is removed unless every wire is found."""
         with open_session() as session:
             design = designs.get_design(session, design_id)
-            wire = designs.wire_between(design, a, b)
-            summary = f"Disconnected {a} from {b}"
-            return _view(designs.remove_wire(session, design.id, wire.id, claude=summary))
+            ids = [designs.wire_between(design, w.a, w.b).id for w in wires]
+            summary = f"Disconnected {_listed([f'{w.a} from {w.b}' for w in wires])}"
+            return _view(designs.remove_items(session, design.id, wire_ids=ids, claude=summary))
 
     @tool(READ)
     def check_design(design_id: int) -> DesignChecks:

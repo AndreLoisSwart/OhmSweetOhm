@@ -287,3 +287,15 @@ def test_deleting_a_design_leaves_its_parts(api, design, bme):
     assert api.delete(f"/api/designs/{design['id']}").status_code == 204
     assert api.get(f"/api/designs/{design['id']}").status_code == 404
     assert api.delete(f"/api/parts/{bme['id']}").status_code == 204
+
+
+def test_archived_designs_and_layouts_are_listed_apart(api):
+    d = api.post("/api/designs", json={"name": "Old"}).json()["id"]
+    lid = api.post(f"/api/designs/{d}/layouts", json={"name": "v1"}).json()["id"]
+    assert api.patch(f"/api/layouts/{lid}", json={"archived": True}).json()["archived"] is True
+    assert api.get(f"/api/designs/{d}/layouts").json() == []
+    assert len(api.get(f"/api/designs/{d}/layouts", params={"archived": True}).json()) == 1
+    assert api.patch(f"/api/designs/{d}", json={"archived": True}).status_code == 200
+    assert api.get("/api/designs").json() == []
+    assert [x["name"] for x in api.get("/api/designs?archived=true").json()] == ["Old"]
+    assert api.patch(f"/api/designs/{d}", json={"archived": None}).status_code == 422

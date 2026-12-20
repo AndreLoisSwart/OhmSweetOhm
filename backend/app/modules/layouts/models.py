@@ -71,6 +71,9 @@ class Layout(Base):
     # database, so no foreign key and never checked here.
     shelf_item_id: Mapped[int | None]
     notes: Mapped[str] = mapped_column(Text, default="")
+    # Archived: hidden from lists until shown again; nothing is lost. The safe way to put
+    # one away, for the user and for Claude (no deletes through MCP).
+    archived: Mapped[bool] = mapped_column(default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 

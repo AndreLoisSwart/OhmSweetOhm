@@ -78,6 +78,7 @@ class DesignSummary(BaseModel):
     name: str
     shelf_project_id: int | None
     firmware_repo: str | None
+    archived: bool
     tags: list[TagRef]
     part_count: int
     updated_at: datetime
@@ -133,8 +134,10 @@ class DesignUpdate(BaseModel):
     shelf_project_id: int | None = None
     firmware_repo: FirmwareRepo | None = None
     tag_ids: list[int] | None = None
+    # Archived designs are left out of the list unless asked for.
+    archived: bool | None = None
 
-    _not_null = field_validator("name", "description_md", "tag_ids")(reject_null)
+    _not_null = field_validator("name", "description_md", "tag_ids", "archived")(reject_null)
     _repo = field_validator("firmware_repo")(_blank_is_none)
 
 

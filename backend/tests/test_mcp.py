@@ -77,7 +77,7 @@ def test_tool_list(mcp):
         "append_design_description",
         "add_parts",
         "update_placement",
-        "remove_placement",
+        "remove_placements",
         "connect",
         "update_wire",
         "disconnect",
@@ -120,7 +120,7 @@ def test_tool_list(mcp):
     # Nothing in the library can be deleted.
     assert not [name for name in tools if name.startswith("delete")]
     assert tools["get_design"]["annotations"]["readOnlyHint"] is True
-    assert tools["remove_placement"]["annotations"]["destructiveHint"] is True
+    assert tools["remove_placements"]["annotations"]["destructiveHint"] is True
     assert "\n    " not in tools["create_part"]["description"]
 
 
@@ -239,10 +239,13 @@ def test_changing_and_undoing(mcp, api):
         (w["a"], w["b"], w["color"]) for w in moved_wire["wires"]
     ]
     mcp("update_wire", design_id=d, a="sensor.GND", b="esp.3V3", new_b="esp.GND")
-    assert len(mcp("disconnect", design_id=d, a="sensor.GND", b="esp.GND")["wires"]) == 1
+    assert (
+        len(mcp("disconnect", design_id=d, wires=[{"a": "sensor.GND", "b": "esp.GND"}])["wires"])
+        == 1
+    )
     with pytest.raises(ToolError, match="aren't wired together"):
-        mcp("disconnect", design_id=d, a="sensor.GND", b="esp.GND")
-    removed = mcp("remove_placement", design_id=d, ref="sensor")
+        mcp("disconnect", design_id=d, wires=[{"a": "sensor.GND", "b": "esp.GND"}])
+    removed = mcp("remove_placements", design_id=d, refs=["sensor"])
     assert [p["ref"] for p in removed["parts"]] == ["esp"] and removed["wires"] == []
 
     history = mcp("list_revisions", design_id=d)["revisions"]
@@ -259,11 +262,85 @@ def test_changing_and_undoing(mcp, api):
 def test_refusals_explain_themselves(mcp):
     d = mcp("create_design", name="Empty")["id"]
     with pytest.raises(ToolError, match='No part "esp"'):
-        mcp("remove_placement", design_id=d, ref="esp")
+        mcp("remove_placements", design_id=d, refs=["esp"])
     with pytest.raises(ToolError, match="Design 999 not found"):
         mcp("get_design", design_id=999)
     with pytest.raises(ToolError):
         mcp("create_part", name="X", kind="sensor", pins=[pin("A B")])
+
+
+def test_removing_in_batches(mcp):
+    """Parts and wires go in lists, one revision each; a missing one removes nothing."""
+    esp = mcp("create_part", name="ESP32", kind="board", pins=ESP_PINS)
+    bme = mcp("create_part", name="BME280", kind="sensor", pins=BME_PINS)
+    d = mcp("create_design", name="Station")["id"]
+    mcp(
+        "add_parts",
+        design_id=d,
+        parts=[
+            {"part_id": esp["id"], "ref": "esp"},
+            {"part_id": bme["id"], "ref": "a"},
+            {"part_id": bme["id"], "ref": "b"},
+        ],
+    )
+    mcp(
+        "connect",
+        design_id=d,
+        wires=[
+            {"a": "esp.GND", "b": "a.GND"},
+            {"a": "esp.3V3", "b": "a.VIN"},
+            {"a": "esp.GND", "b": "b.GND"},
+        ],
+    )
+    with pytest.raises(ToolError, match="aren't wired together"):
+        mcp(
+            "disconnect",
+            design_id=d,
+            wires=[{"a": "a.GND", "b": "esp.GND"}, {"a": "b.VIN", "b": "esp.3V3"}],
+        )
+    assert len(mcp("get_design", design_id=d)["wires"]) == 3
+    design = mcp(
+        "disconnect",
+        design_id=d,
+        wires=[{"a": "a.GND", "b": "esp.GND"}, {"a": "esp.3V3", "b": "a.VIN"}],
+    )
+    assert [(w["a"], w["b"]) for w in design["wires"]] == [("esp.GND", "b.GND")]
+    with pytest.raises(ToolError, match='No part "c"'):
+        mcp("remove_placements", design_id=d, refs=["a", "c"])
+    design = mcp("remove_placements", design_id=d, refs=["a", "b"])
+    assert [p["ref"] for p in design["parts"]] == ["esp"] and design["wires"] == []
+    history = mcp("list_revisions", design_id=d)["revisions"]
+    assert history[0]["summary"] == "Removed a, b and their 1 wire"
+    assert history[1]["summary"] == "Disconnected a.GND from esp.GND, esp.3V3 from a.VIN"
+    restored = mcp("restore_revision", design_id=d, revision_id=history[0]["id"])
+    assert len(restored["parts"]) == 3 and len(restored["wires"]) == 1
+
+
+def test_archiving_hides_and_brings_back(mcp):
+    keep = mcp("create_design", name="Keep")["id"]
+    spare = mcp("create_design", name="Spare")["id"]
+    first = mcp("create_layout", design_id=keep, name="v1")["id"]
+    mcp("create_layout", design_id=keep, name="v2")
+    before = mcp("get_design", design_id=spare)["updated_at"]
+
+    archived = mcp("update_design", design_id=spare, archived=True)
+    assert archived["archived"] is True and archived["updated_at"] == before
+    assert [d["name"] for d in mcp("list_designs")["designs"]] == ["Keep"]
+    assert [d["name"] for d in mcp("list_designs", archived=True)["designs"]] == ["Spare"]
+    # Still readable and changeable while archived.
+    assert mcp("get_design", design_id=spare)["name"] == "Spare"
+
+    layout = mcp("update_layout", layout_id=first, archived=True)
+    assert layout["archived"] is True
+    assert mcp("list_layout_revisions", layout_id=first)["revisions"] == []
+    assert [x["name"] for x in mcp("list_layouts", design_id=keep)["layouts"]] == ["v2"]
+    hidden = mcp("list_layouts", design_id=keep, archived=True)["layouts"]
+    assert [(x["name"], x["archived"]) for x in hidden] == [("v1", True)]
+
+    mcp("update_design", design_id=spare, archived=False)
+    mcp("update_layout", layout_id=first, archived=False)
+    assert len(mcp("list_designs")["designs"]) == 2
+    assert len(mcp("list_layouts", design_id=keep)["layouts"]) == 2
 
 
 def test_tags_and_listing(mcp):

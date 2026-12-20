@@ -38,6 +38,7 @@ import type {
   LayoutSnapshot,
   LayoutSummary,
   LayoutUpdate,
+  ListLayoutsParams,
   PartsPlace,
   TraceIn,
   TraceUpdate
@@ -167,20 +168,30 @@ export function useListConnectorTypes<TData = Awaited<ReturnType<typeof listConn
 
 
 
-export const getListLayoutsUrl = (designId: number,) => {
+export const getListLayoutsUrl = (designId: number,
+    params?: ListLayoutsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/designs/${designId}/layouts`
+  return stringifiedParams.length > 0 ? `/api/designs/${designId}/layouts?${stringifiedParams}` : `/api/designs/${designId}/layouts`
 }
 
 /**
+ * archived: only the archived layouts (left out otherwise).
  * @summary List Layouts
  */
-export const listLayouts = async (designId: number, options?: Parameters<typeof apiFetch>[1]): Promise<LayoutSummary[]> => {
+export const listLayouts = async (designId: number,
+    params?: ListLayoutsParams, options?: Parameters<typeof apiFetch>[1]): Promise<LayoutSummary[]> => {
 
-  return apiFetch<LayoutSummary[]>(getListLayoutsUrl(designId),
+  return apiFetch<LayoutSummary[]>(getListLayoutsUrl(designId,params),
   {
     ...options,
     method: 'GET'
@@ -193,23 +204,25 @@ export const listLayouts = async (designId: number, options?: Parameters<typeof 
 
 
 
-export const getListLayoutsQueryKey = (designId: number,) => {
+export const getListLayoutsQueryKey = (designId: number,
+    params?: ListLayoutsParams,) => {
     return [
-    `/api/designs/${designId}/layouts`
+    `/api/designs/${designId}/layouts`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListLayoutsQueryOptions = <TData = Awaited<ReturnType<typeof listLayouts>>, TError = ErrorType<HTTPValidationError>>(designId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLayouts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getListLayoutsQueryOptions = <TData = Awaited<ReturnType<typeof listLayouts>>, TError = ErrorType<HTTPValidationError>>(designId: number,
+    params?: ListLayoutsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLayouts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListLayoutsQueryKey(designId);
+  const queryKey =  queryOptions?.queryKey ?? getListLayoutsQueryKey(designId,params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLayouts>>> = ({ signal }) => listLayouts(designId, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLayouts>>> = ({ signal }) => listLayouts(designId,params, { signal, ...requestOptions });
 
 
 
@@ -223,7 +236,8 @@ export type ListLayoutsQueryError = ErrorType<HTTPValidationError>
 
 
 export function useListLayouts<TData = Awaited<ReturnType<typeof listLayouts>>, TError = ErrorType<HTTPValidationError>>(
- designId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLayouts>>, TError, TData>> & Pick<
+ designId: number,
+    params: undefined |  ListLayoutsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLayouts>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof listLayouts>>,
           TError,
@@ -233,7 +247,8 @@ export function useListLayouts<TData = Awaited<ReturnType<typeof listLayouts>>, 
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListLayouts<TData = Awaited<ReturnType<typeof listLayouts>>, TError = ErrorType<HTTPValidationError>>(
- designId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLayouts>>, TError, TData>> & Pick<
+ designId: number,
+    params?: ListLayoutsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLayouts>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof listLayouts>>,
           TError,
@@ -243,7 +258,8 @@ export function useListLayouts<TData = Awaited<ReturnType<typeof listLayouts>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useListLayouts<TData = Awaited<ReturnType<typeof listLayouts>>, TError = ErrorType<HTTPValidationError>>(
- designId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLayouts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ designId: number,
+    params?: ListLayoutsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLayouts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -251,11 +267,12 @@ export function useListLayouts<TData = Awaited<ReturnType<typeof listLayouts>>, 
  */
 
 export function useListLayouts<TData = Awaited<ReturnType<typeof listLayouts>>, TError = ErrorType<HTTPValidationError>>(
- designId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLayouts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ designId: number,
+    params?: ListLayoutsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listLayouts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getListLayoutsQueryOptions(designId,options)
+  const queryOptions = getListLayoutsQueryOptions(designId,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

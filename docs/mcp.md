@@ -10,8 +10,8 @@ Claude typically uses this server together with Shelf-help's. Linking the two ap
 ## Rules for Claude
 
 These are the same as Shelf-help's:
-- **No deletes.** No parts, pins, designs, tags or revisions are deleted through MCP.
-- **Inside a design, Claude may change anything:** add, move or remove placements, and add or remove wires. Every change saves a revision first, so the user can undo it in the app.
+- **No deletes.** No parts, pins, designs, layouts, tags or revisions are deleted through MCP. Designs and layouts can be **archived** instead (`update_design` or `update_layout` with `archived`): hidden from the lists, nothing lost, brought back with `archived` false. Claude archives only ones it made, once the user agrees.
+- **Inside a design or layout, Claude may change anything:** add, move or remove placements, and add or remove wires (and on a layout, cuts, jumpers, traces and connectors). Every change saves a revision first, so the user can undo it in the app. Removals take lists, find every item before removing any, and save one revision per call.
 - **Free text is append-only.** Part notes and design descriptions can only be added to.
 - **Parts Claude creates start unverified.** So does any part whose pins Claude changes.
 - **Search before creating,** to avoid duplicate parts.
@@ -34,19 +34,19 @@ These are the same as Shelf-help's:
 
 | Tool | What it does |
 |---|---|
-| `list_designs(query?)` | Designs with part count, Shelf-help project id and last change |
+| `list_designs(query?, archived?)` | Designs with part count, Shelf-help project id and last change. Archived ones are left out; `archived: true` lists only them |
 | `get_design(design_id)` | Placements (ref, part, position, build step), wires (`esp.GPIO21 → bme.SDA`, colour) and computed nets. Readable as a netlist |
 | `create_design(name, description_md?, shelf_project_id?, firmware_repo?, tag_ids?)` | A new, empty design |
-| `update_design(design_id, name?, shelf_project_id?, firmware_repo?, tag_ids?)` | Rename, link to Shelf-help or the firmware repo (step 13; an empty string clears it), or set tags |
+| `update_design(design_id, name?, shelf_project_id?, firmware_repo?, tag_ids?, archived?)` | Rename, link to Shelf-help or the firmware repo (step 13; an empty string clears it), set tags, or archive (no revision) |
 | `append_design_description(design_id, text)` | Add to the description |
 | `add_parts(design_id, parts: [{part_id, ref?, x?, y?, rotation?, note?}])` | Place one or more parts. Without a ref one is made from the part's name; without a position the part goes to the right of the others |
 | `update_placement(design_id, ref, new_ref?, x?, y?, rotation?, note?, build_step?)` | Move, rename, annotate or give a build step |
 | `set_build_order(design_id, steps: {ref: step})` | Set several parts' build steps at once (one revision). Parts sharing a number are one step; 0 takes a part out of the order. Parts not named keep theirs |
 | `suggest_build_order(design_id)` | A proposed build order, `{steps: {ref: step}}` (rules in data-model.md). Read-only: Claude shows it and sets the agreed order with `set_build_order` |
-| `remove_placement(design_id, ref)` | Remove a part and its wires (revision saved first) |
+| `remove_placements(design_id, refs: [...])` | Remove parts and their wires (one revision first) |
 | `connect(design_id, wires: [{a: "esp.GPIO21", b: "bme.SDA", color?, label?}])` | Add one or more wires |
 | `update_wire(design_id, a, b, color?, label?, new_a?, new_b?)` | Change a wire's colour or label, or move its ends: `new_a` replaces the end given as `a`, `new_b` the one given as `b`. Refused like a new wire (to itself, or onto a pair already wired) |
-| `disconnect(design_id, a, b)` | Remove a wire |
+| `disconnect(design_id, wires: [{a, b}])` | Remove wires (one revision first) |
 | `check_design(design_id)` | Run every check (see `checks.md`) |
 | `list_revisions(design_id)`, `restore_revision(design_id, revision_id)` | History, and undo |
 | `get_bringup_sketch(design_id, board?)` | From step 11. A library-free Arduino sketch that checks a built circuit against the design, as `{board, boards, files}`: `bringup.ino` and the `pins.h` it includes |
@@ -62,9 +62,9 @@ Positions are the board's labels: `C14` is strip C, hole 14; `C9-10` is a cut be
 
 | Tool | Notes |
 |---|---|
-| `list_layouts(design_id)` | Each layout with its check counts and stats |
+| `list_layouts(design_id, archived?)` | Each layout with its check counts and stats. Archived ones are left out; `archived: true` lists only them |
 | `create_layout(design_id, name, board_type?, strips?, holes?, pitch_mm?, double_sided?, shelf_item_id?)` | Stripboard 24 × 37 unless sized; breadboard pattern 14 × 62; perfboard 24 × 30 unless sized; pitch 2.54 unless set. `double_sided` (perfboard only, step 28): copper on both sides, plated through. `shelf_item_id` is the board on the shelf (below) |
-| `update_layout(layout_id, name?, shelf_item_id?, strips?, holes?, double_sided?)` | Rename, link the Shelf-help board (`0` unlinks), mark a perfboard double-sided (refused off while traces are on top), or resize (step 27). A resize keeps A1 fixed, adds or removes strips at the bottom and holes at the right, moves nothing, and saves a revision first; a shrink that would leave anything off the board is refused with what's in the way and the smallest size that fits. A rename saves no revision: a layout revision holds only the board and what's on it |
+| `update_layout(layout_id, name?, shelf_item_id?, strips?, holes?, double_sided?, archived?)` | Archive (no revision), rename, link the Shelf-help board (`0` unlinks), mark a perfboard double-sided (refused off while traces are on top), or resize (step 27). A resize keeps A1 fixed, adds or removes strips at the bottom and holes at the right, moves nothing, and saves a revision first; a shrink that would leave anything off the board is refused with what's in the way and the smallest size that fits. A rename saves no revision: a layout revision holds only the board and what's on it |
 | `get_layout(layout_id)` | `{…, picture, parts, not_placed, cuts, jumpers, traces, connectors, build_steps, checks, missing, stats}`. With a build order, `build_steps` lists the board's steps (0 to prepare it, the design's numbers, null for parts not ordered) and each jumper, trace and connector has the `step` it's needed at (step 24). Each connector has its `housing` and, for a screw terminal, `keep_clear`, as the holes they span (`B1-D3`). Each part's pins by hole, the connections still missing ("GND: led.K (Q10) to nano.GND (N1)"), and a **text picture** (below) |
 | `check_layout(layout_id)` | Only the checks, missing connections and stats: for checking after each change |
 | `place_on_board(layout_id, parts: [{ref, at?, rotation?, mount?, off_board?}])` | Place, move, turn or take parts off the board; a part keeps its rotation when none is given |

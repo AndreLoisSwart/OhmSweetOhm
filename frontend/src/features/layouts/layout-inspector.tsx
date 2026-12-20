@@ -24,6 +24,8 @@ import { ConfirmDialog } from '@/components/confirm-dialog'
 import { CommitInput } from '@/components/commit-input'
 import { EditableText } from '@/components/editable-text'
 import { Button } from '@/components/ui/button'
+import { getListLayoutsQueryKey } from '@/api/generated/layouts/layouts'
+import { ArchiveToggle } from '@/features/designs/archive-toggle'
 import { quietly } from '@/features/designs/use-design-actions'
 import { parseOptionalId } from '@/features/parts/fields'
 import { type Cell, nextRotation } from './board/geometry'
@@ -352,6 +354,14 @@ function LayoutDetails({
           <Scissors />
           Trim dead copper
         </Button>
+      )}
+      {!readOnly && (
+        <ArchiveToggle
+          archived={layout.archived}
+          what="layout"
+          listKey={getListLayoutsQueryKey(layout.design_id)}
+          onToggle={(archived) => actions.update({ archived })}
+        />
       )}
       {!readOnly && (
         <ConfirmDialog

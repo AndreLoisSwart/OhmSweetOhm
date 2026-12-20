@@ -16,4 +16,5 @@ export interface LayoutUpdate {
   holes?: number | null;
   double_sided?: boolean | null;
   shelf_item_id?: number | null;
+  archived?: boolean | null;
 }

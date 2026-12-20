@@ -28,6 +28,7 @@ export interface LayoutDetail {
   pitch_mm: number;
   double_sided: boolean;
   shelf_item_id: number | null;
+  archived: boolean;
   updated_at: string;
   check_summary: CheckSummary;
   stats: LayoutStats;

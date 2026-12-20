@@ -34,8 +34,12 @@ def list_connector_types() -> list[ConnectorTypeOut]:
 
 
 @router.get("/designs/{design_id}/layouts")
-def list_layouts(design_id: int, session: SessionDep) -> list[LayoutSummary]:
-    return [service.summary(layout) for layout in service.list_layouts(session, design_id)]
+def list_layouts(
+    design_id: int, session: SessionDep, archived: bool = False
+) -> list[LayoutSummary]:
+    """archived: only the archived layouts (left out otherwise)."""
+    layouts = service.list_layouts(session, design_id, archived)
+    return [service.summary(layout) for layout in layouts]
 
 
 @router.post("/designs/{design_id}/layouts", status_code=201)

@@ -12,6 +12,7 @@ export interface DesignSummary {
   name: string;
   shelf_project_id: number | null;
   firmware_repo: string | null;
+  archived: boolean;
   tags: TagRef[];
   part_count: number;
   updated_at: string;

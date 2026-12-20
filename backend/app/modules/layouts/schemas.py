@@ -66,10 +66,12 @@ class LayoutUpdate(BaseModel):
     # Perfboard only. Turning it off is refused while there are top traces.
     double_sided: bool | None = None
     shelf_item_id: int | None = None
+    # Archived layouts are left out of the list unless asked for.
+    archived: bool | None = None
 
-    _not_null = field_validator("name", "notes", "pitch_mm", "strips", "holes", "double_sided")(
-        reject_null
-    )
+    _not_null = field_validator(
+        "name", "notes", "pitch_mm", "strips", "holes", "double_sided", "archived"
+    )(reject_null)
 
 
 class PartPlace(BaseModel):
@@ -449,6 +451,7 @@ class LayoutSummary(BaseModel):
     pitch_mm: float
     double_sided: bool
     shelf_item_id: int | None
+    archived: bool
     updated_at: datetime
     check_summary: CheckSummary
     stats: LayoutStats

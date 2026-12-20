@@ -83,11 +83,11 @@ def get_layout(session: Session, layout_id: int) -> Layout:
     return layout
 
 
-def list_layouts(session: Session, design_id: int) -> list[Layout]:
+def list_layouts(session: Session, design_id: int, archived: bool = False) -> list[Layout]:
+    """Archived layouts only when archived is true; the rest otherwise."""
     designs.get_design(session, design_id)
-    return list(
-        session.scalars(select(Layout).where(Layout.design_id == design_id).order_by(Layout.id))
-    )
+    query = select(Layout).where(Layout.design_id == design_id, Layout.archived == archived)
+    return list(session.scalars(query.order_by(Layout.id)))
 
 
 def _summary_fields(layout: Layout, checked: checks.Checked) -> dict:
@@ -105,6 +105,7 @@ def _summary_fields(layout: Layout, checked: checks.Checked) -> dict:
         "pitch_mm": layout.pitch_mm,
         "double_sided": layout.double_sided,
         "shelf_item_id": layout.shelf_item_id,
+        "archived": layout.archived,
         "updated_at": layout.updated_at,
         "check_summary": counts,
         "stats": LayoutStats(
@@ -375,7 +376,8 @@ def update_layout(
         layout.strips, layout.holes = strips, holes
     for field, value in changes.items():
         setattr(layout, field, value)
-    _touch(layout)
+    if changes.keys() - {"archived"}:
+        _touch(layout)
     session.commit()
     return layout
 

@@ -25,6 +25,7 @@ Pin          id, part_id → Part, name (unique within the part),
 Design       id, name, description_md,
              shelf_project_id (nullable, Shelf-help Project id),
              firmware_repo (nullable: a local path or repository URL),
+             archived (default false: hidden from the list),
              created_at, updated_at
 
 Placement    id, design_id → Design, part_id → Part,
@@ -45,6 +46,8 @@ DesignTag    design_id, tag_id
 Attachment   id, original_filename, mime_type, size, stored_path, created_at,
              part_id | design_id   (exactly one set)
 ```
+
+- **Archiving** (2026-12-20): a design or layout with `archived` set is left out of its list (`GET /api/designs`, `GET /api/designs/{id}/layouts`, `list_designs`, `list_layouts`); `?archived=true` lists only the archived ones. Nothing else changes: it opens, checks and edits as before, and setting `archived` false brings it back. It's the undoable way to put one away, and the only one Claude has, since nothing is deleted through MCP. Archiving doesn't change `updated_at` and isn't in revisions (like a rename).
 
 ## Enums
 
@@ -128,6 +131,7 @@ Layout         id, design_id → Design, name, board_type (stripboard | breadboa
                strips, holes, pitch_mm (hole spacing, 2.54 unless set),
                double_sided (perfboard only, default false),
                shelf_item_id (nullable: the board on the shelf),
+               archived (default false: hidden from the list),
                notes, created_at, updated_at
 LayoutPart     id, layout_id → Layout, placement_id → Placement (unique per layout),
                on_board, strip, hole (the footprint's origin; null off board),

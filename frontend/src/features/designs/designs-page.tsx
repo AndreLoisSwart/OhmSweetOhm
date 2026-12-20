@@ -1,4 +1,4 @@
-import { Link2, Plus, Workflow, X } from 'lucide-react'
+import { Archive, Link2, Plus, Workflow, X } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { useListDesigns } from '@/api/generated/designs/designs'
 import type { DesignSummary } from '@/api/generated/model'
@@ -54,6 +54,7 @@ function DesignRow({ design }: { design: DesignSummary }) {
 export function DesignsPage() {
   const [params, setParams] = useSearchParams()
   const tagId = params.has('tag') ? Number(params.get('tag')) : undefined
+  const archived = params.has('archived')
   const {
     data: designs,
     isPending,
@@ -61,31 +62,54 @@ export function DesignsPage() {
     refetch,
   } = useListDesigns({
     tag_id: tagId !== undefined ? [tagId] : undefined,
+    ...(archived && { archived: true }),
   })
   const { data: tags = [] } = useListTags()
+  const setFilter = (change: { tag?: number | null; archived?: boolean }) => {
+    const next = new URLSearchParams(params)
+    if (change.tag !== undefined) {
+      if (change.tag === null) next.delete('tag')
+      else next.set('tag', String(change.tag))
+    }
+    if (change.archived !== undefined) {
+      if (change.archived) next.set('archived', '1')
+      else next.delete('archived')
+    }
+    setParams(next, { replace: true })
+  }
 
   return (
     <>
       <PageHeader title="Designs" actions={<NewDesignDialog trigger={newDesignButton} />} />
-      {tags.some((t) => t.design_count > 0) && (
-        <FilterBar>
+      <FilterBar>
+        {tags.some((t) => t.design_count > 0) && (
           <EntityPicker
             options={tags.map((tag) => ({ id: tag.id, label: tag.name }))}
             value={tagId ?? null}
-            onChange={(id) => setParams(id === null ? {} : { tag: String(id) }, { replace: true })}
+            onChange={(id) => setFilter({ tag: id })}
             placeholder="All tags"
             noneLabel="All tags"
             searchPlaceholder="Find a tag…"
             className="w-full sm:w-40"
           />
-          {tagId !== undefined && (
-            <Button variant="ghost" size="sm" onClick={() => setParams({}, { replace: true })}>
-              <X />
-              Clear
-            </Button>
-          )}
-        </FilterBar>
-      )}
+        )}
+        <Button
+          variant={archived ? 'secondary' : 'ghost'}
+          size="sm"
+          aria-pressed={archived}
+          title="Archived designs are hidden from the list; nothing in them is lost"
+          onClick={() => setFilter({ archived: !archived })}
+        >
+          <Archive />
+          Archived
+        </Button>
+        {(tagId !== undefined || archived) && (
+          <Button variant="ghost" size="sm" onClick={() => setParams({}, { replace: true })}>
+            <X />
+            Clear
+          </Button>
+        )}
+      </FilterBar>
       {isPending ? (
         <ListSkeleton />
       ) : error ? (
@@ -96,6 +120,12 @@ export function DesignsPage() {
             <DesignRow key={design.id} design={design} />
           ))}
         </div>
+      ) : archived ? (
+        <EmptyState
+          icon={Archive}
+          title={tagId !== undefined ? 'No archived designs with this tag' : 'No archived designs'}
+          description="Archive a design from its details panel to hide it from the list."
+        />
       ) : tagId !== undefined ? (
         <EmptyState icon={Workflow} title="No designs with this tag" />
       ) : (

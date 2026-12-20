@@ -15,4 +15,5 @@ export interface DesignUpdate {
   shelf_project_id?: number | null;
   firmware_repo?: string | null;
   tag_ids?: number[] | null;
+  archived?: boolean | null;
 }

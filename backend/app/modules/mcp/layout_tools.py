@@ -128,6 +128,8 @@ class LayoutView(LayoutCheckView):
     double_sided: bool
     # The board it's built on: a Shelf-help item id.
     shelf_item_id: int | None
+    # Hidden from list_layouts unless archived is asked for.
+    archived: bool
     # The board as text: see the legend at its end.
     picture: str
     parts: list[BoardPartView]
@@ -149,6 +151,7 @@ class LayoutListItem(BaseModel):
     strips: int
     holes: int
     pitch_mm: float
+    archived: bool
     check_summary: CheckSummary
     stats: LayoutStats
 
@@ -267,6 +270,7 @@ def layout_view(layout: Layout) -> LayoutView:
         pitch_mm=pitch,
         double_sided=layout.double_sided,
         shelf_item_id=layout.shelf_item_id,
+        archived=layout.archived,
         picture=picture.render(board),
         build_steps=steps.steps,
         parts=[
@@ -364,8 +368,9 @@ def _find_jumper(layout, a: str, b: str):
 
 def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, REMOVE) -> None:
     @tool(READ)
-    def list_layouts(design_id: int) -> Layouts:
-        """The design's protoboard layouts, each with its check counts and stats."""
+    def list_layouts(design_id: int, archived: bool = False) -> Layouts:
+        """The design's protoboard layouts, each with its check counts and stats. Archived
+        layouts are left out; archived true lists only them."""
         with open_session() as session:
             return Layouts(
                 layouts=[
@@ -376,7 +381,7 @@ def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, R
                             if k in LayoutListItem.model_fields
                         }
                     )
-                    for layout in layouts.list_layouts(session, design_id)
+                    for layout in layouts.list_layouts(session, design_id, archived)
                 ]
             )
 
@@ -419,6 +424,7 @@ def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, R
         strips: int | None = None,
         holes: int | None = None,
         double_sided: bool | None = None,
+        archived: bool | None = None,
     ) -> LayoutView:
         """Renames the layout, links the Shelf-help board it's built on (0 unlinks; look
         the id up in Shelf-help first), resizes it, or marks a perfboard double-sided
@@ -431,7 +437,11 @@ def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, R
         that would leave a part's pin, a cut, a jumper or trace end, or a connector off
         the board is refused, naming each one and the smallest size that fits: move them
         towards A1 first, or pick a bigger size. To make room at the top or left, resize
-        and then move the parts. A resize saves a revision first; a rename doesn't."""
+        and then move the parts. A resize saves a revision first; a rename doesn't.
+
+        archived: true hides the layout from list_layouts, false brings it back; nothing
+        on it is lost. Archive only a layout you made that the user agrees isn't wanted,
+        such as one made to get past a mistake (fix layouts in place instead)."""
         fields: dict = {}
         if name is not None:
             fields["name"] = name
@@ -443,6 +453,8 @@ def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, R
             fields["holes"] = holes
         if double_sided is not None:
             fields["double_sided"] = double_sided
+        if archived is not None:
+            fields["archived"] = archived
         size = [f"{n} {what}" for n, what in ((strips, "strips"), (holes, "holes")) if n]
         summary = f"Before resizing the board to {' and '.join(size)}" if size else None
         with open_session() as session:

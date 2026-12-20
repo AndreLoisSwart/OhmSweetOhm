@@ -8,4 +8,5 @@
 export type ListDesignsParams = {
   q?: string | null;
   tag_id?: number[] | null;
+  archived?: boolean;
 };

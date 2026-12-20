@@ -37,6 +37,7 @@ const design: DesignDetail = {
   name: 'Station',
   shelf_project_id: null,
   firmware_repo: null,
+  archived: false,
   tags: [],
   part_count: 2,
   updated_at: '2026-11-07T12:00:00Z',

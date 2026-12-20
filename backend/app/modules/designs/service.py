@@ -1,4 +1,5 @@
 import re
+from collections.abc import Sequence
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -47,9 +48,14 @@ def get_design(session: Session, design_id: int) -> Design:
 
 
 def list_designs(
-    session: Session, q: str | None = None, tag_ids: list[int] | None = None
+    session: Session,
+    q: str | None = None,
+    tag_ids: list[int] | None = None,
+    archived: bool = False,
 ) -> list[Design]:
-    query = select(Design).order_by(Design.updated_at.desc(), Design.id.desc())
+    """Archived designs only when archived is true; the rest otherwise."""
+    query = select(Design).where(Design.archived == archived)
+    query = query.order_by(Design.updated_at.desc(), Design.id.desc())
     if q and (q := q.strip()):
         pattern = f"%{q}%"
         query = query.where(or_(Design.name.ilike(pattern), Design.description_md.ilike(pattern)))
@@ -64,6 +70,7 @@ def summary(design: Design) -> DesignSummary:
         name=design.name,
         shelf_project_id=design.shelf_project_id,
         firmware_repo=design.firmware_repo,
+        archived=design.archived,
         tags=design.tags,
         part_count=design.part_count,
         updated_at=design.updated_at,
@@ -80,6 +87,7 @@ def detail(design: Design) -> DesignDetail:
         name=design.name,
         shelf_project_id=design.shelf_project_id,
         firmware_repo=design.firmware_repo,
+        archived=design.archived,
         tags=design.tags,
         part_count=design.part_count,
         updated_at=design.updated_at,
@@ -131,7 +139,9 @@ def update_design(session: Session, design_id: int, data: DesignUpdate) -> Desig
         design.tags = tags.get_tags(session, tag_ids)
     for field, value in changes.items():
         setattr(design, field, value)
-    _touch(design)
+    # Archiving isn't a change to the design: it keeps its place in the list.
+    if changes.keys() - {"archived"} or tag_ids is not None:
+        _touch(design)
     session.commit()
     return design
 
@@ -270,6 +280,35 @@ def remove_placement(
         w for w in design.wires if placement_id not in (w.a_placement_id, w.b_placement_id)
     ]
     design.placements.remove(placement)
+    _touch(design)
+    session.commit()
+    return design
+
+
+def remove_items(
+    session: Session,
+    design_id: int,
+    *,
+    placement_ids: Sequence[int] = (),
+    wire_ids: Sequence[int] = (),
+    claude: str | None = None,
+) -> Design:
+    """Several parts (with their wires) and wires in one change (one revision). Nothing
+    is removed unless every one is found."""
+    design = get_design(session, design_id)
+    for placement_id in placement_ids:
+        _get_placement(design, placement_id)
+    for wire_id in wire_ids:
+        _get_wire(design, wire_id)
+    revisions.before_change(session, design, claude)
+    gone = set(placement_ids)
+    design.wires = [
+        w
+        for w in design.wires
+        if w.id not in wire_ids and not {w.a_placement_id, w.b_placement_id} & gone
+    ]
+    for placement in [p for p in design.placements if p.id in gone]:
+        design.placements.remove(placement)
     _touch(design)
     session.commit()
     return design

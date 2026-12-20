@@ -15,6 +15,7 @@ import { CommitInput } from '@/components/commit-input'
 import { ConfirmDialog } from '@/components/confirm-dialog'
 import { EditableText } from '@/components/editable-text'
 import { Button } from '@/components/ui/button'
+import { getListDesignsQueryKey } from '@/api/generated/designs/designs'
 import { AttachmentList } from '@/features/attachments/attachment-list'
 import { UnverifiedBadge } from '@/features/parts/badges'
 import { pinColor, powerRole } from '@/features/parts/card/pin-style'
@@ -23,6 +24,7 @@ import { TagEditor } from '@/features/tags/tag-editor'
 import { BoardsContext } from './canvas/context'
 import { HighlightContext, usePinnedNet, usePinnedTrace } from './canvas/highlight'
 import { describeNet, netsByPin, powerNote, turned } from './canvas/model'
+import { ArchiveToggle } from './archive-toggle'
 import { SuggestWiringDialog } from './suggest-wiring-dialog'
 import { type DesignActions, quietly } from './use-design-actions'
 
@@ -440,6 +442,12 @@ function DesignInspector({
       {!readOnly && (
         <>
           <AttachmentList ownerType="design" ownerId={design.id} />
+          <ArchiveToggle
+            archived={design.archived}
+            what="design"
+            listKey={getListDesignsQueryKey()}
+            onToggle={(archived) => actions.updateDesign({ archived })}
+          />
           <ConfirmDialog
             title={`Delete ${design.name}?`}
             description="Its placements, wires and files go with it. The parts stay in the library."

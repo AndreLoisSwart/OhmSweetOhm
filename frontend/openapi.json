@@ -570,7 +570,7 @@
           "designs"
         ],
         "summary": "List Designs",
-        "description": "Most recently changed first. Several tag_id values match any of them.",
+        "description": "Most recently changed first. Several tag_id values match any of them. archived:\nonly the archived designs (left out otherwise).",
         "operationId": "list_designs",
         "parameters": [
           {
@@ -606,6 +606,16 @@
                 }
               ],
               "title": "Tag Id"
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Archived"
             }
           }
         ],
@@ -1816,6 +1826,7 @@
           "layouts"
         ],
         "summary": "List Layouts",
+        "description": "archived: only the archived layouts (left out otherwise).",
         "operationId": "list_layouts",
         "parameters": [
           {
@@ -1825,6 +1836,16 @@
             "schema": {
               "type": "integer",
               "title": "Design Id"
+            }
+          },
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Archived"
             }
           }
         ],
@@ -4598,6 +4619,10 @@
             ],
             "title": "Firmware Repo"
           },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
           "tags": {
             "items": {
               "$ref": "#/components/schemas/TagRef"
@@ -4664,6 +4689,7 @@
           "name",
           "shelf_project_id",
           "firmware_repo",
+          "archived",
           "tags",
           "part_count",
           "updated_at",
@@ -4728,6 +4754,10 @@
             ],
             "title": "Firmware Repo"
           },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
           "tags": {
             "items": {
               "$ref": "#/components/schemas/TagRef"
@@ -4754,6 +4784,7 @@
           "name",
           "shelf_project_id",
           "firmware_repo",
+          "archived",
           "tags",
           "part_count",
           "updated_at",
@@ -4824,6 +4855,17 @@
               }
             ],
             "title": "Tag Ids"
+          },
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived"
           }
         },
         "type": "object",
@@ -5481,6 +5523,10 @@
             ],
             "title": "Shelf Item Id"
           },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -5607,6 +5653,7 @@
           "pitch_mm",
           "double_sided",
           "shelf_item_id",
+          "archived",
           "updated_at",
           "check_summary",
           "stats",
@@ -5944,6 +5991,10 @@
             ],
             "title": "Shelf Item Id"
           },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -5974,6 +6025,7 @@
           "pitch_mm",
           "double_sided",
           "shelf_item_id",
+          "archived",
           "updated_at",
           "check_summary",
           "stats",
@@ -6067,6 +6119,17 @@
               }
             ],
             "title": "Shelf Item Id"
+          },
+          "archived": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archived"
           }
         },
         "type": "object",

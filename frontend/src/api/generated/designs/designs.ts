@@ -89,7 +89,8 @@ export const getListDesignsUrl = (params?: ListDesignsParams,) => {
 }
 
 /**
- * Most recently changed first. Several tag_id values match any of them.
+ * Most recently changed first. Several tag_id values match any of them. archived:
+ * only the archived designs (left out otherwise).
  * @summary List Designs
  */
 export const listDesigns = async (params?: ListDesignsParams, options?: Parameters<typeof apiFetch>[1]): Promise<DesignSummary[]> => {
