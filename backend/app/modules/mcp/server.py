@@ -136,6 +136,10 @@ designs carry Shelf-help ids (shelf_item_id, shelf_project_id).
   first no errors, then fewer and shorter jumpers and a smaller area. Show the user the
   picture as you go. If a different GPIO would save jumpers, suggest the schematic
   change; make it only with their OK. Offer trim_dead_copper at the end.
+- Fix a layout in place; never make a new layout to get past a mistake. Move parts with
+  place_on_board, take them back to not placed with unplace_parts, take out wrong copper
+  with uncut, remove_jumpers, remove_traces and remove_connectors (each takes a list),
+  or go back with restore_layout_revision. To start over, clear_layout empties the board.
 - Connectors have housings bigger than their pins (`=` in the picture): neighbours may
   touch but not overlap, so two JST-XH in a row need a free hole between them. Rotation
   sets which way a connector faces (down the board at 0); turn screw terminals so their

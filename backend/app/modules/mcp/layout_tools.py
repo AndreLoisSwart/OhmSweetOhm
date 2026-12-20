@@ -193,6 +193,13 @@ class JumperAdd(BaseModel):
     color: WireColor | None = None
 
 
+class Ends(BaseModel):
+    """A jumper or trace by its two holes, either way round."""
+
+    a: str
+    b: str
+
+
 class TraceAdd(BaseModel):
     a: str
     b: str
@@ -339,16 +346,20 @@ def _listed(items: list[str], limit: int = 4) -> str:
     return shown if len(items) <= limit else f"{shown} and {len(items) - limit} more"
 
 
-def _find_jumper(layout, a: str, b: str):
-    """The jumper between two holes, either way round."""
+def _find_between(items, a: str, b: str, what: str):
+    """The jumper or trace between two holes, either way round."""
     ends = {_hole(a), _hole(b)}
-    jumper = next(
-        (j for j in layout.jumpers if {(j.a_strip, j.a_hole), (j.b_strip, j.b_hole)} == ends),
+    found = next(
+        (i for i in items if {(i.a_strip, i.a_hole), (i.b_strip, i.b_hole)} == ends),
         None,
     )
-    if jumper is None:
-        raise NotFoundError(f"There's no jumper between {a} and {b}")
-    return jumper
+    if found is None:
+        raise NotFoundError(f"There's no {what} between {a} and {b}")
+    return found
+
+
+def _find_jumper(layout, a: str, b: str):
+    return _find_between(layout.jumpers, a, b, "jumper")
 
 
 def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, REMOVE) -> None:
@@ -566,36 +577,29 @@ def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, R
             return layout_view(layouts.add_traces(session, layout_id, items, claude=summary))
 
     @tool(REMOVE)
-    def remove_trace(layout_id: int, a: str, b: str) -> LayoutView:
-        """Removes the trace between two holes (either way round)."""
+    def remove_traces(layout_id: int, traces: list[Ends]) -> LayoutView:
+        """Removes traces, each by its two end holes (either way round), in one change.
+        A revision is saved first; nothing is removed unless every one is found."""
         with open_session() as session:
             layout = layouts.get_layout(session, layout_id)
-            wanted = {_hole(a), _hole(b)}
-            trace = next(
-                (
-                    t
-                    for t in layout.traces
-                    if {(t.a_strip, t.a_hole), (t.b_strip, t.b_hole)} == wanted
-                ),
-                None,
-            )
-            if trace is None:
-                raise NotFoundError(f"There's no trace between {a} and {b}")
+            ids = [_find_between(layout.traces, t.a, t.b, "trace").id for t in traces]
+            said = _listed([f"{t.a}→{t.b}" for t in traces])
+            summary = f"Removed the trace{'s' if len(traces) > 1 else ''} {said}"
             return layout_view(
-                layouts.remove_trace(
-                    session, layout_id, trace.id, claude=f"Removed the trace {a}→{b}"
-                )
+                layouts.remove_items(session, layout_id, trace_ids=ids, claude=summary)
             )
 
     @tool(REMOVE)
-    def remove_jumper(layout_id: int, a: str, b: str) -> LayoutView:
-        """Removes the jumper between two holes (either way round)."""
+    def remove_jumpers(layout_id: int, jumpers: list[Ends]) -> LayoutView:
+        """Removes jumpers, each by its two end holes (either way round), in one change.
+        A revision is saved first; nothing is removed unless every one is found."""
         with open_session() as session:
-            jumper = _find_jumper(layouts.get_layout(session, layout_id), a, b)
+            layout = layouts.get_layout(session, layout_id)
+            ids = [_find_jumper(layout, j.a, j.b).id for j in jumpers]
+            said = _listed([f"{j.a}→{j.b}" for j in jumpers])
+            summary = f"Removed the jumper{'s' if len(jumpers) > 1 else ''} {said}"
             return layout_view(
-                layouts.remove_jumper(
-                    session, layout_id, jumper.id, claude=f"Removed the jumper {a}→{b}"
-                )
+                layouts.remove_items(session, layout_id, jumper_ids=ids, claude=summary)
             )
 
     @tool(WRITE)
@@ -711,18 +715,52 @@ def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, R
             )
 
     @tool(REMOVE)
-    def remove_connector(layout_id: int, ref: str) -> LayoutView:
-        """Removes a connector from the layout."""
+    def remove_connectors(layout_id: int, refs: list[str]) -> LayoutView:
+        """Removes connectors (J1, J2…) in one change. A revision is saved first; nothing
+        is removed unless every one is found."""
         with open_session() as session:
             layout = layouts.get_layout(session, layout_id)
-            connector = next((c for c in layout.connectors if c.ref.lower() == ref.lower()), None)
-            if connector is None:
-                raise NotFoundError(f"There's no connector {ref}")
+            by_ref = {c.ref.lower(): c for c in layout.connectors}
+            if missing := [r for r in refs if r.lower() not in by_ref]:
+                raise NotFoundError(f"There's no connector {missing[0]}")
+            found = [by_ref[r.lower()] for r in refs]
+            summary = f"Removed {_listed([c.ref for c in found])}"
             return layout_view(
-                layouts.remove_connector(
-                    session, layout_id, connector.id, claude=f"Removed {connector.ref}"
+                layouts.remove_items(
+                    session, layout_id, connector_ids=[c.id for c in found], claude=summary
                 )
             )
+
+    @tool(REMOVE)
+    def unplace_parts(layout_id: int, refs: list[str]) -> LayoutView:
+        """Takes parts back to not placed: neither on the board nor off it (off_board
+        means on a cable, needing a connector). Their jumpers, traces and connectors
+        stay. A revision is saved first."""
+        with open_session() as session:
+            layout = layouts.get_layout(session, layout_id)
+            in_layout = {lp.placement_id for lp in layout.parts}
+            placements = [designs.placement_by_ref(layout.design, r) for r in refs]
+            if missing := [p.ref for p in placements if p.id not in in_layout]:
+                raise NotFoundError(f"{missing[0]} isn't placed on this layout")
+            summary = f"Took {_listed([p.ref for p in placements])} back to not placed"
+            return layout_view(
+                layouts.remove_items(
+                    session,
+                    layout_id,
+                    placement_ids=[p.id for p in placements],
+                    claude=summary,
+                )
+            )
+
+    @tool(REMOVE)
+    def clear_layout(layout_id: int, keep_parts: bool = False) -> LayoutView:
+        """Empties the board to start the layout again in place, rather than making a
+        new layout: removes every cut, jumper, trace and connector, and takes every part
+        back to not placed unless keep_parts. The board's size and type stay. One
+        revision is saved first, so restore_layout_revision brings it all back."""
+        with open_session() as session:
+            summary = "Cleared the board" + (", keeping the parts" if keep_parts else "")
+            return layout_view(layouts.clear_layout(session, layout_id, keep_parts, claude=summary))
 
     @tool(WRITE)
     def cut_between_rows(layout_id: int, ref: str) -> LayoutView:

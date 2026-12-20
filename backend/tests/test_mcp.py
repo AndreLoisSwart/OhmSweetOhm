@@ -101,14 +101,16 @@ def test_tool_list(mcp):
         "cut",
         "uncut",
         "add_jumpers",
-        "remove_jumper",
+        "remove_jumpers",
         "move_jumper",
         "add_traces",
-        "remove_trace",
+        "remove_traces",
         "propose_connectors",
         "add_connectors",
         "update_connector",
-        "remove_connector",
+        "remove_connectors",
+        "unplace_parts",
+        "clear_layout",
         "cut_between_rows",
         "trim_dead_copper",
         "list_layout_revisions",
@@ -543,7 +545,7 @@ def test_claude_lays_out_a_board(api, mcp):
     assert "A4" not in layout["cuts"]
     layout = mcp("cut", layout_id=lid, at=["A4", "W5-6"])
     assert {"A4", "W5-6"} <= set(layout["cuts"])
-    layout = mcp("remove_jumper", layout_id=lid, a="V3", b="H3")
+    layout = mcp("remove_jumpers", layout_id=lid, jumpers=[{"a": "V3", "b": "H3"}])
     assert len(layout["jumpers"]) == 5
     layout = mcp("update_connector", layout_id=lid, ref="j1", at="S4")
     assert layout["connectors"][0]["at"] == "S4"
@@ -563,6 +565,75 @@ def test_claude_lays_out_a_board(api, mcp):
     sheet = mcp("get_build_sheet", layout_id=lid)
     assert sheet["text"].startswith("# Build sheet: Bench: Stripboard v1")
     assert "- [ ] 1. A4" in sheet["text"]
+
+
+def test_claude_fixes_a_layout_in_place(api, mcp):
+    """Removals take lists, save one revision each, and clear_layout starts over."""
+    assert api.post("/api/parts/starter").status_code == 200
+    lib = {p["name"]: p["id"] for p in api.get("/api/parts").json()}
+    did = api.post("/api/designs", json={"name": "Bench"}).json()["id"]
+    led = lib["LED (5 mm)"]
+    api.post(
+        f"/api/designs/{did}/placements",
+        json={"parts": [{"part_id": led, "ref": r} for r in ("a", "b", "c")]},
+    )
+    api.post(f"/api/designs/{did}/wires", json={"wires": [{"a": "a.A", "b": "b.A"}]})
+    lid = mcp("create_layout", design_id=did, name="Perf", board_type="perfboard")["id"]
+    mcp(
+        "place_on_board",
+        layout_id=lid,
+        parts=[{"ref": "a", "at": "A2"}, {"ref": "b", "at": "D2"}, {"ref": "c", "off_board": True}],
+    )
+    mcp("add_traces", layout_id=lid, traces=[{"a": "A2", "b": "D2"}, {"a": "A3", "b": "D3"}])
+    mcp("add_jumpers", layout_id=lid, jumpers=[{"a": "F1", "b": "F5"}, {"a": "G1", "b": "G5"}])
+    mcp("add_connectors", layout_id=lid, connectors=[{"pins": ["c.A", "c.K"], "at": "J2"}])
+    mcp("add_connectors", layout_id=lid, connectors=[{"pins": [None, None], "at": "L2"}])
+
+    def revisions():
+        return mcp("list_layout_revisions", layout_id=lid)["revisions"]
+
+    before = len(revisions())
+    layout = mcp(
+        "remove_jumpers",
+        layout_id=lid,
+        jumpers=[{"a": "F5", "b": "F1"}, {"a": "G1", "b": "G5"}],
+    )
+    assert layout["jumpers"] == []
+    assert revisions()[0]["summary"] == "Removed the jumpers F5→F1, G1→G5"
+    layout = mcp("remove_traces", layout_id=lid, traces=[{"a": "A3", "b": "D3"}])
+    assert [t["a"] for t in layout["traces"]] == ["A2"]
+    layout = mcp("remove_connectors", layout_id=lid, refs=["j1", "J2"])
+    assert layout["connectors"] == [] and revisions()[0]["summary"] == "Removed J1, J2"
+    assert len(revisions()) == before + 3
+
+    # A missing item removes nothing.
+    with pytest.raises(ToolError, match="no trace between B1 and B4"):
+        mcp("remove_traces", layout_id=lid, traces=[{"a": "A2", "b": "D2"}, {"a": "B1", "b": "B4"}])
+    assert len(mcp("get_layout", layout_id=lid)["traces"]) == 1
+    with pytest.raises(ToolError, match="no connector J9"):
+        mcp("remove_connectors", layout_id=lid, refs=["J9"])
+
+    # Not placed is neither on the board nor off it.
+    layout = mcp("unplace_parts", layout_id=lid, refs=["b", "c"])
+    assert [p["ref"] for p in layout["parts"]] == ["a"]
+    assert {p["ref"] for p in layout["not_placed"]} == {"b", "c"}
+    assert revisions()[0]["summary"] == "Took b, c back to not placed"
+    with pytest.raises(ToolError, match="b isn't placed"):
+        mcp("unplace_parts", layout_id=lid, refs=["b"])
+
+    layout = mcp("clear_layout", layout_id=lid, keep_parts=True)
+    assert layout["traces"] == [] and [p["ref"] for p in layout["parts"]] == ["a"]
+    layout = mcp("clear_layout", layout_id=lid)
+    assert layout["parts"] == [] and len(layout["not_placed"]) == 3
+    assert revisions()[0]["summary"] == "Cleared the board"
+    count = len(revisions())
+    mcp("clear_layout", layout_id=lid)  # already empty: no revision
+    assert len(revisions()) == count
+
+    # Undo brings the board back.
+    target = next(r for r in revisions() if r["summary"] == "Cleared the board, keeping the parts")
+    layout = mcp("restore_layout_revision", layout_id=lid, revision_id=target["id"])
+    assert len(layout["traces"]) == 1 and [p["ref"] for p in layout["parts"]] == ["a"]
 
 
 def lines_of(layout) -> list[str]:
@@ -609,7 +680,7 @@ def test_claude_traces_a_perfboard(api, mcp):
     assert revisions[0]["summary"] == "Added traces A2→D2, A3→D3"
     with pytest.raises(ToolError):
         mcp("add_traces", layout_id=lid, traces=[{"a": "A5", "b": "C7"}])
-    layout = mcp("remove_trace", layout_id=lid, a="D3", b="A3")
+    layout = mcp("remove_traces", layout_id=lid, traces=[{"a": "D3", "b": "A3"}])
     assert len(layout["traces"]) == 1 and layout["missing"] != []
     with pytest.raises(ToolError):
-        mcp("remove_trace", layout_id=lid, a="D3", b="A3")
+        mcp("remove_traces", layout_id=lid, traces=[{"a": "D3", "b": "A3"}])

@@ -1,6 +1,8 @@
 """Layouts: creating them, placing parts, cuts, jumpers, traces and connectors. Business rules
 live here; every change answers with the whole layout, checks included."""
 
+from collections.abc import Sequence
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
 
@@ -986,6 +988,57 @@ def remove_cuts(
     revisions.before_change(layout, claude)
     for cut_id in cut_ids:
         layout.cuts.remove(by_id[cut_id])
+    _touch(layout)
+    session.commit()
+    return layout
+
+
+def remove_items(
+    session: Session,
+    layout_id: int,
+    *,
+    placement_ids: Sequence[int] = (),
+    jumper_ids: Sequence[int] = (),
+    trace_ids: Sequence[int] = (),
+    connector_ids: Sequence[int] = (),
+    claude: str | None = None,
+) -> Layout:
+    """Several parts (back to not placed), jumpers, traces and connectors in one change
+    (one revision). Nothing is removed unless every one is found."""
+    layout = get_layout(session, layout_id)
+    groups = [
+        (layout.parts, {p.placement_id: p for p in layout.parts}, placement_ids, "Placement"),
+        (layout.jumpers, {j.id: j for j in layout.jumpers}, jumper_ids, "Jumper"),
+        (layout.traces, {t.id: t for t in layout.traces}, trace_ids, "Trace"),
+        (layout.connectors, {c.id: c for c in layout.connectors}, connector_ids, "Connector"),
+    ]
+    for _, by_id, ids, what in groups:
+        if missing := [i for i in ids if i not in by_id]:
+            raise NotFoundError(f"{what} {missing[0]} isn't in this layout")
+    revisions.before_change(layout, claude)
+    for items, by_id, ids, _ in groups:
+        for i in dict.fromkeys(ids):
+            items.remove(by_id[i])
+    _touch(layout)
+    session.commit()
+    return layout
+
+
+def clear_layout(
+    session: Session, layout_id: int, keep_parts: bool = False, claude: str | None = None
+) -> Layout:
+    """Empties the board in one change (one revision): cuts, jumpers, traces and
+    connectors, and every part back to not placed unless keep_parts. The board's size and
+    type stay. An empty board is left as it is, with no revision."""
+    layout = get_layout(session, layout_id)
+    lists = [layout.cuts, layout.jumpers, layout.traces, layout.connectors]
+    if not keep_parts:
+        lists.append(layout.parts)
+    if not any(lists):
+        return layout
+    revisions.before_change(layout, claude)
+    for items in lists:
+        items.clear()
     _touch(layout)
     session.commit()
     return layout
