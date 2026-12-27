@@ -133,7 +133,8 @@ def render(board: Board) -> str:
             or "none on the board"
         ),
         "Lower case: under that part's body. "
-        + "Socketed parts sit raised: their lower-case holes are free on top.",
+        + "Socketed parts sit raised: their lower-case holes are free on top, "
+        + "but a top jumper can't run through their header rows.",
     ]
     if layout.connectors:
         legend.append(

@@ -31,6 +31,7 @@ from app.modules.layouts.models import (
     JumperSide,
     Layout,
     LayoutPart,
+    Mount,
     Trace,
 )
 from app.modules.parts.models import Part, Pin, PinKind
@@ -39,6 +40,8 @@ from app.modules.parts.models import Part, Pin, PinKind
 PITCH_MM = 2.54
 # Pitches offered for a new board, and the one a breadboard pattern always has.
 PITCHES_MM = (2.54, 2.0, 1.27)
+# A female header strip is about this wide.
+HEADER_WIDTH_MM = 2.54
 # How far a footprint's hole may be from the grid and still count as on it.
 GRID_TOLERANCE_MM = 0.1
 # Each connector type's distance between pins, in mm. JST-XH's 2.5 mm is within the
@@ -194,6 +197,26 @@ def boxes_overlap(a: Box, b: Box) -> bool:
     return across > BOX_MARGIN and along > BOX_MARGIN
 
 
+def box_crossing(box: Box, a: Cell, b: Cell) -> tuple[float, float] | None:
+    """Where a straight wire from a to b runs through the outline: the middle of the
+    stretch inside it, or None when it stays outside (touching doesn't count)."""
+    m = BOX_MARGIN
+    t0, t1 = 0.0, 1.0
+    for axis in (0, 1):
+        lo, hi = box[axis] + m, box[axis + 2] - m
+        start, step = a[axis], b[axis] - a[axis]
+        if step == 0:
+            if not lo < start < hi:
+                return None
+            continue
+        near, far = sorted(((lo - start) / step, (hi - start) / step))
+        t0, t1 = max(t0, near), min(t1, far)
+    if t0 >= t1:
+        return None
+    t = (t0 + t1) / 2
+    return a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])
+
+
 def box_label(box: Box) -> str:
     """The holes an outline spans, corner to corner: `B1-D3`."""
     m = BOX_MARGIN
@@ -234,6 +257,29 @@ def place_part(layout_part: LayoutPart, pitch: float = PITCH_MM) -> PartOnBoard:
             origin, b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"], layout_part.rotation, pitch
         )
     return out
+
+
+def socket_strips(part: PartOnBoard, pitch: float = PITCH_MM) -> list[Box]:
+    """The female headers a socketed part sits in, flat on the board: one per row of its
+    pins, solid from the first pin to the last. Empty for a soldered part."""
+    if part.layout_part.mount != Mount.SOCKETED:
+        return []
+    xs = {round(p.pin.x_mm, 1) for p in part.pins}
+    ys = {round(p.pin.y_mm, 1) for p in part.pins}
+    by_x = len(xs) <= len(ys)
+    rows: dict[float, list[Cell]] = {}
+    for p in part.pins:
+        rows.setdefault(round(p.pin.x_mm if by_x else p.pin.y_mm, 1), []).append(p.cell)
+    half = HEADER_WIDTH_MM / 2 / pitch
+    return [
+        (
+            min(s for s, _ in cells) - half,
+            min(h for _, h in cells) - half,
+            max(s for s, _ in cells) + half,
+            max(h for _, h in cells) + half,
+        )
+        for cells in rows.values()
+    ]
 
 
 def _connector_span(

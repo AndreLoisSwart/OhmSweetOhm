@@ -537,7 +537,8 @@ def register_layout_tools(tool: Callable, open_session: Callable, READ, WRITE, R
     @tool(WRITE)
     def add_jumpers(layout_id: int, jumpers: list[JumperAdd]) -> LayoutView:
         """Wire links between holes. side top: insulated wire on the component side,
-        through two free holes. side bottom: on the copper; on a stripboard a bare one
+        through two free holes; it can't run through a socketed part's header rows or a
+        connector's housing. side bottom: on the copper; on a stripboard a bare one
         joins every strip it lies across (insulated: only its ends). Keep them straight
         along or across the strips. On a perfboard a jumper, top or bottom, joins only its
         ends: join pads with add_traces, and use jumpers to hop over other nets. A jumper

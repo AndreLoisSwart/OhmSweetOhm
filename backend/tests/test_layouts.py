@@ -1104,3 +1104,61 @@ def test_top_trace_under_a_housing(api, library):
     tid = layout["traces"][0]["id"]
     moved = ok(api.patch(f"/api/layouts/{lid}/traces/{tid}", json={"side": "bottom"}))
     assert "top_trace_blocked" not in check_ids(moved)
+
+
+def test_top_jumper_through_a_socket(api, library):
+    design = design_with(api, library, {"nano": "Arduino Nano"})
+    layout = new_layout(api, design, board_type="perfboard")
+    lid = layout["id"]
+    # Header rows down holes 5 and 11, strips C to Q.
+    place(api, layout, design, nano=(3, 5))
+
+    def blocked(a, b, **fields):
+        body = {"a_strip": a[0], "a_hole": a[1], "b_strip": b[0], "b_hole": b[1], **fields}
+        out = ok(api.post(f"/api/layouts/{lid}/jumpers", json=body))
+        jid = out["jumpers"][-1]["id"]
+        found = [c for c in out["checks"] if c["id"] == "top_jumper_blocked"]
+        assert api.delete(f"/api/layouts/{lid}/jumpers/{jid}").status_code in (200, 204)
+        return found
+
+    # In under the body through one row, and right across both.
+    (one,) = blocked((5, 2), (5, 8))
+    assert one["severity"] == "error" and one["holes"] == ["E5"]
+    assert "nano's socket at E5" in one["message"]
+    assert blocked((5, 2), (5, 14))[0]["holes"] == ["E5", "E11"]
+    # Diagonally, between two pins.
+    assert blocked((5, 4), (6, 6))
+    # The same wire on the bottom is fine.
+    assert not blocked((5, 2), (5, 8), side="bottom", insulated=True)
+    # So is one between the rows, out through the open end, or alongside a row.
+    assert not blocked((5, 6), (5, 10))
+    assert not blocked((5, 8), (20, 8))
+    assert not blocked((2, 4), (20, 4))
+    # Soldered flat there are no headers to run into.
+    place(api, layout, design, nano=(3, 5, 0, "soldered"))
+    assert not blocked((5, 2), (5, 14))
+
+
+def test_top_jumper_through_a_housing(api, library):
+    design = design_with(api, library, {"nano": "Arduino Nano"})
+    layout = new_layout(api, design, board_type="perfboard")
+    lid = layout["id"]
+    ok(api.post(f"/api/layouts/{lid}/connectors", json={"pin_count": 2, "strip": 10, "hole": 5}))
+
+    def jumper(a, b):
+        body = {"a_strip": a[0], "a_hole": a[1], "b_strip": b[0], "b_hole": b[1]}
+        return ok(api.post(f"/api/layouts/{lid}/jumpers", json=body))
+
+    layout = jumper((10, 2), (10, 9))
+    found = next(c for c in layout["checks"] if c["id"] == "top_jumper_blocked")
+    assert "J1's housing" in found["message"] and "J5" in found["holes"]
+
+
+def test_top_jumper_end_in_a_socket_hole_is_reported_once(api, library):
+    design = design_with(api, library, {"nano": "Arduino Nano"})
+    layout = new_layout(api, design, board_type="perfboard")
+    place(api, layout, design, nano=(3, 5))
+    body = {"a_strip": 5, "a_hole": 2, "b_strip": 5, "b_hole": 5}
+    layout = ok(api.post(f"/api/layouts/{layout['id']}/jumpers", json=body))
+    assert "jumper_hole_taken" in check_ids(layout)
+    assert "top_jumper_blocked" not in check_ids(layout)

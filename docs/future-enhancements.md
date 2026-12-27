@@ -161,7 +161,7 @@ LayoutRevision  layout_id, created_at, author, summary, snapshot (JSON)
   - Not placed yet: it has no `LayoutPart`.
   - Off board: `on_board` is false, as for a sensor on a cable. Its connections then need a connector.
 - **Mount:**
-  - Socketed (in female headers): the default for boards like the ESP32 and Nano. Holes under the body stay usable for top jumpers and low parts, and the parts list adds the headers.
+  - Socketed (in female headers): the default for boards like the ESP32 and Nano. Holes under the body stay usable for top jumpers and low parts, but a top jumper can't run through the headers themselves (`top_jumper_blocked`), and the parts list adds the headers.
   - Soldered: the default for everything else. Holes under the body are blocked on top.
 - **Cuts:** at a hole by default, removing that hole's copper (a spot-face cutter). Between two holes is also supported (a knife cut), and saves a hole.
 - **Jumpers:**
@@ -203,6 +203,7 @@ Then it's compared with the design's nets:
 | `cut_under_pin` | error | a cut at a hole with a leg in it |
 | `under_body` | error | a part or top jumper on a hole under a soldered part's body |
 | `top_trace_blocked` | error | a double-sided perfboard's top trace under a soldered part's body (not on its own pins), a connector's housing or a socketed part's pin holes (added 2026-12-19, step 28) |
+| `top_jumper_blocked` | error | a top jumper running through a socketed part's header row (solid from its first pin to its last) or a connector's housing; between the rows, or over a low soldered part, is fine (added 2026-12-27) |
 | `under_connector` | error | a pin, another connector's pin or a top jumper end on a hole under a connector's housing (added 2026-11-24) |
 | `connector_keep_clear` | warning | a part, connector or top jumper end in the room a screw terminal's wires need in front of it (added 2026-11-24) |
 | `jumper_hole_taken` | error | a top jumper's end on a hole with a leg or another jumper |

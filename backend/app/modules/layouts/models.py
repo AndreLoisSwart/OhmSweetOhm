@@ -30,7 +30,8 @@ class BoardType(StrEnum):
 
 
 class Mount(StrEnum):
-    # In female headers, raised: holes under the body stay usable.
+    # In female headers, raised: holes under the body stay usable, but
+    # no top jumper can run through the headers themselves.
     SOCKETED = "socketed"
     # Straight onto the board: holes under the body are blocked on top.
     SOLDERED = "soldered"

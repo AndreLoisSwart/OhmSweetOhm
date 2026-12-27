@@ -12,6 +12,7 @@ from app.modules.layouts.board import (
     Board,
     Cell,
     box_covers,
+    box_crossing,
     boxes_overlap,
     connector_body,
     connector_cells,
@@ -22,8 +23,10 @@ from app.modules.layouts.board import (
     is_bare_bottom,
     is_diagonal,
     jumper_length,
+    jumper_path,
     label,
     pads_under,
+    socket_strips,
     strip_label,
     trace_path,
 )
@@ -230,7 +233,57 @@ def _physical(board: Board, users: dict[Cell, list[tuple[str, str]]]) -> list[Re
             )
     out += _connector_space(board, users)
     out += _bare_links(board)
+    out += _top_jumpers(board)
     out += _top_traces(board)
+    return out
+
+
+def _top_jumpers(board: Board) -> list[Result]:
+    """A top jumper can't run through what stands flat on the board: a socketed part's
+    header strips or a connector's housing. Between a part's header strips is fine (it's
+    soldered before the part is plugged in), and so is over a low soldered part. An end
+    in a pin's hole or under a housing is `jumper_hole_taken` or `under_connector`."""
+    out = []
+    pitch = board.layout.pitch_mm
+    taken = {pin.cell for part in board.parts for pin in part.pins}
+    walls = [
+        (f"{part.ref}'s socket", strip, taken)
+        for part in board.parts
+        for strip in socket_strips(part, pitch)
+    ]
+    walls += [
+        (f"{c.ref}'s housing", body, None)
+        for c in board.layout.connectors
+        if (body := connector_body(c, pitch))
+    ]
+    for n, jumper in enumerate(board.layout.jumpers, start=1):
+        if jumper.side != JumperSide.TOP:
+            continue
+        a, b = ends(jumper)
+        blocked: dict[str, set[Cell]] = {}
+        for name, box, pins in walls:
+            middle = box_crossing(box, a, b)
+            if middle is None:
+                continue
+            if any(box_covers(box, end) and (pins is None or end in pins) for end in (a, b)):
+                continue
+            cells = {c for c in jumper_path(jumper) if box_covers(box, c)}
+            # Diagonal, or between holes: the hole nearest to where it runs through.
+            blocked.setdefault(name, set()).update(cells or {(round(middle[0]), round(middle[1]))})
+        if blocked:
+            where = " and ".join(
+                f"{name} at {', '.join(label(c) for c in sorted(cells))}"
+                for name, cells in sorted(blocked.items())
+            )
+            out.append(
+                Result(
+                    "top_jumper_blocked",
+                    Severity.ERROR,
+                    f"Jumper {n} ({label(a)} → {label(b)}) runs through {where}, flat on the "
+                    "board there. Put it on the bottom, insulated, or route round",
+                    holes=[label(c) for c in sorted(set().union(*blocked.values()))],
+                )
+            )
     return out
 
 
