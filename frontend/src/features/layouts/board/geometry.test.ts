@@ -5,6 +5,7 @@ import {
   cellAt,
   connectorBoxes,
   frontEdge,
+  leadLine,
   cellLabel,
   footprintOffsets,
   holeX,
@@ -87,5 +88,19 @@ describe('connectorBoxes', () => {
     const screw = { end_mm: 2.54, back_mm: 3.6, front_mm: 4, clear_mm: 5 }
     const { body, keepClear } = connectorBoxes(screw, 2, 2, 180, { strip: 5, hole: 5 }, 2.54)
     expect(keepClear!.strip1).toBeCloseTo(body.strip0)
+  })
+})
+
+describe('leadLine', () => {
+  const body = { x: 10, y: 20, width: 10, height: 30 }
+
+  it('runs from a pin outside the body to its nearest edge', () => {
+    expect(leadLine({ x: 15, y: 5 }, body)).toEqual({ x1: 15, y1: 5, x2: 15, y2: 20 })
+    expect(leadLine({ x: 15, y: 60 }, body)).toEqual({ x1: 15, y1: 60, x2: 15, y2: 50 })
+    expect(leadLine({ x: 0, y: 30 }, body)).toEqual({ x1: 0, y1: 30, x2: 10, y2: 30 })
+  })
+
+  it('is left out for a pin under the body', () => {
+    expect(leadLine({ x: 15, y: 30 }, body)).toBeNull()
   })
 })

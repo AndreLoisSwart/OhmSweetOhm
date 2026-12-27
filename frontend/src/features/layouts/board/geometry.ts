@@ -70,6 +70,19 @@ export function boxRect(
   }
 }
 
+/**
+ * The lead from a pin to its part's body, as a resistor's bent leg: to the nearest point
+ * of the outline. Null when the pin is under the body, as a module's are.
+ */
+export function leadLine(
+  pin: { x: number; y: number },
+  body: { x: number; y: number; width: number; height: number },
+) {
+  const x2 = Math.min(Math.max(pin.x, body.x), body.x + body.width)
+  const y2 = Math.min(Math.max(pin.y, body.y), body.y + body.height)
+  return x2 === pin.x && y2 === pin.y ? null : { x1: pin.x, y1: pin.y, x2, y2 }
+}
+
 /** Clockwise in the top view, as the backend turns footprints (layouts/board.py). */
 export function rotate(x: number, y: number, rotation: number): [number, number] {
   if (rotation === 90) return [-y, x]

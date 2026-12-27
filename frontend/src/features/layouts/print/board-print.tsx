@@ -1,6 +1,6 @@
 import { forwardRef, type ReactNode } from 'react'
 import type { BuildSheetOut, LayoutDetail } from '@/api/generated/model'
-import { stripLabel } from '../board/geometry'
+import { leadLine, stripLabel } from '../board/geometry'
 import { type LabelIn, type Obstacle, placeLabels, type Rect } from './labels'
 
 /** Above this many cuts, the copper side shows them unnumbered. */
@@ -420,7 +420,7 @@ export const BoardPrint = forwardRef<
       {view === 'component' && (
         <>
           {traces(true, 'top')}
-          {/* Parts: outline, legs (pin 1 square). */}
+          {/* Parts: outline, leads, legs (pin 1 square). */}
           {onBoard.map((part) => (
             <g key={part.placement_id}>
               {part.body && (
@@ -433,6 +433,15 @@ export const BoardPrint = forwardRef<
                   strokeDasharray={part.mount === 'socketed' ? '1.2 0.6' : undefined}
                 />
               )}
+              {/* Leads: from the body to the pins outside it. */}
+              {part.body &&
+                part.pins.map((pin) => {
+                  const lead = leadLine(
+                    { x: x(pin.hole), y: y(pin.strip) },
+                    rectProps(bodyRect(part.body!)),
+                  )
+                  return lead && <line key={pin.key} {...lead} stroke="black" strokeWidth={0.4} />
+                })}
               {part.pins.map((pin, i) =>
                 i === 0 ? (
                   <rect

@@ -32,6 +32,7 @@ import {
   type ConnectorOutline,
   connectorBoxes,
   frontEdge,
+  leadLine,
   rotate,
   STEP,
   stripLabel,
@@ -720,6 +721,22 @@ export function BoardCanvas({
                     opacity={flipped ? 0.4 : 1}
                   />
                 )}
+                {/* Leads: from the body to the pins outside it. */}
+                {body &&
+                  part.pins.map((pin) => {
+                    const lead = leadLine({ x: holeX(pin.hole, view), y: stripY(pin.strip) }, body)
+                    return (
+                      lead && (
+                        <line
+                          key={pin.key}
+                          {...lead}
+                          className="stroke-foreground/60"
+                          strokeWidth={2.5}
+                          opacity={flipped ? 0.4 : 1}
+                        />
+                      )
+                    )
+                  })}
                 {part.pins.map((pin) => {
                   const net = netOf.get(pin.key)
                   const lit = highlight.pins.has(pin.key)
