@@ -1,3 +1,4 @@
+export * from './app-info/app-info';
 export * from './attachments/attachments';
 export * from './designs/designs';
 export * from './firmware/firmware';

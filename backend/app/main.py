@@ -6,8 +6,8 @@ from fastapi.routing import APIRoute
 from mcp.server.transport_security import TransportSecuritySettings
 from sqlalchemy.orm import Session
 
-from app.core import health
-from app.core.access import AccessMiddleware
+from app.core import app_info, health
+from app.core.access import AccessMiddleware, LocalhostGuard
 from app.core.config import settings
 from app.core.db import get_session
 from app.core.errors import register_error_handlers
@@ -41,7 +41,8 @@ def create_app() -> FastAPI:
 
     # MCP at /mcp. Stateless JSON responses: nothing to keep between requests, and
     # plain responses pass through any proxy. Its own Host check is off because it would
-    # reject the HA box's LAN address; the token (core/access.py) does that job.
+    # reject the HA box's LAN address; core/access.py does that job (the token, or
+    # LocalhostGuard in standalone).
     mcp_server = build_server(open_session)
     mcp_app = mcp_server.streamable_http_app(
         streamable_http_path="/mcp",
@@ -60,15 +61,17 @@ def create_app() -> FastAPI:
     )
 
     api = APIRouter(prefix="/api")
-    for module in (health, parts, designs, firmware, layouts, tags, attachments, mcp):
+    for module in (health, app_info, parts, designs, firmware, layouts, tags, attachments, mcp):
         api.include_router(module.router)
 
     app.include_router(api)
     app.router.routes.extend(mcp_app.routes)
     register_error_handlers(app)
     app.add_middleware(
-        AccessMiddleware, trusted_clients=settings.trusted_clients, token_is_valid=token.is_valid
+        AccessMiddleware, trusted_clients=settings.trusted_networks, token_is_valid=token.is_valid
     )
+    if settings.standalone:
+        app.add_middleware(LocalhostGuard)  # added last, so it runs first
     # Last, so its catch-all route doesn't shadow the API.
     mount_frontend(app, settings.frontend_dist)
     return app

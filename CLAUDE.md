@@ -29,7 +29,7 @@ Go straight to these instead of searching. Backend modules are in `backend/app/m
 | Firmware, Wokwi | `firmware/` (`pinmap.py`, `bringup.py`, `platformio.py`, `wokwi.py`) | `designs/pin-map-dialog.tsx`, `designs/firmware-files*.tsx` |
 | MCP tools | `mcp/server.py` (designs and parts), `mcp/layout_tools.py` | `settings/mcp-setting.tsx` |
 | Tags, attachments | `tags/`, `attachments/` | `tags/`, `attachments/` |
-| Access, config, DB, serving the frontend | `backend/app/core/` (`access.py`, `config.py`, `frontend.py`) | `frontend/src/lib/` (`base-path.ts`, `connection.ts`) |
+| Access, config, DB, serving the frontend | `backend/app/core/` (`access.py`, `app_info.py`, `config.py`, `frontend.py`) | `frontend/src/lib/` (`base-path.ts`, `connection.ts`) |
 
 Tests sit next to the code in the frontend (`*.test.ts`) and in `backend/tests/test_<feature>.py`. `.ignore` keeps generated files (`openapi.json`, `src/api/generated/`) and lock files out of searches; read them by path.
 
@@ -78,7 +78,7 @@ Notes:
 - `npm run gen:api` exports the spec to `frontend/openapi.json` and regenerates `frontend/src/api/generated/`. Both are committed; never edit them by hand.
 - Add shadcn components with `cd frontend && npx shadcn@latest add <name>`.
 - The backend reads `frontend/dist/index.html` once at startup: restart it after rebuilding the frontend, or the page asks for old asset files and loads blank.
-- Access (`app/core/access.py`): requests from `OHM_TRUSTED_CLIENTS` (HA's Ingress gateway in the add-on; also loopback in dev) reach everything. Anything else reaches only `/mcp`, with the token from `.data/mcp-token`. Tests act as trusted unless they set another client address.
+- Access (`app/core/access.py`): requests from `OHM_TRUSTED_CLIENTS` (HA's Ingress gateway in the add-on; also loopback in dev) reach everything. Anything else reaches only `/mcp`, with the token from `.data/mcp-token`. Tests act as trusted unless they set another client address. With `OHM_STANDALONE=true`, only this PC is trusted, and requests with a foreign `Host` or `Origin` are refused (docs/standalone.md).
 - `/mcp` is a stub with no tools until build step 7.
 - The Ingress stand-in answers 502 when the backend is down, as HA does, so the connection banner can be tested by stopping the backend.
 

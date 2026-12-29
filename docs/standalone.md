@@ -1,6 +1,6 @@
 # Standalone version
 
-The same app on a friend's own PC, without Home Assistant. Planned 2026-12-29; nothing built yet. Ideas for after the first version are in [future-enhancements.md](future-enhancements.md) (Standalone version, later).
+The same app on a friend's own PC, without Home Assistant. Planned 2026-12-29; being built, see the build order. Ideas for after the first version are in [future-enhancements.md](future-enhancements.md) (Standalone version, later).
 
 ## First version
 
@@ -57,10 +57,12 @@ First, so every later step is tested on Windows and Mac as it's built.
 
 **Done when:** all three systems are green.
 
-### 2. Standalone mode and localhost protection
+### 2. Standalone mode and localhost protection (built 2026-12-29)
 - Settings `standalone` and `shelf_help`; in standalone, only loopback is trusted.
 - `GET /api/app-info`: app name, version, `standalone`, `shelf_help`. The frontend and the launcher both use it.
 - In standalone, refuse any request, `/mcp` included, whose `Host` isn't `127.0.0.1` or `localhost` on our port (stops DNS rebinding), or that has an `Origin` other than our own (stops other websites posting to the app). Programs such as Claude Code send no `Origin` and pass.
+
+To try it in dev, build the frontend and open the backend directly: `OHM_STANDALONE=true OHM_SHELF_HELP=false OHM_DATA_DIR=<a test folder>`. Through Vite, saving is refused, as its port is a different origin.
 
 **Done when:** tests cover a foreign Host, a foreign Origin, a file upload from another site and a normal MCP call, and add-on access tests pass unchanged.
 

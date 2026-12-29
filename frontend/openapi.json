@@ -26,6 +26,27 @@
         }
       }
     },
+    "/api/app-info": {
+      "get": {
+        "tags": [
+          "app-info"
+        ],
+        "summary": "Get App Info",
+        "operationId": "get_app_info",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/parts": {
       "get": {
         "tags": [
@@ -3448,6 +3469,34 @@
   },
   "components": {
     "schemas": {
+      "AppInfo": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "standalone": {
+            "type": "boolean",
+            "title": "Standalone"
+          },
+          "shelf_help": {
+            "type": "boolean",
+            "title": "Shelf Help"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "standalone",
+          "shelf_help"
+        ],
+        "title": "AppInfo"
+      },
       "AttachmentOut": {
         "properties": {
           "id": {
