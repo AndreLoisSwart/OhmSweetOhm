@@ -1,6 +1,9 @@
 Ohm Sweet Ohm {version}
 A workbench for electronics projects: parts, wiring designs and board layouts.
 
+The full guide, with help for warnings from Windows and macOS:
+https://github.com/AndreLoisSwart/OhmSweetOhm/blob/main/docs/install.md
+
 START IT
 1. Install uv, a small free tool that fetches Python for the app:
    https://docs.astral.sh/uv/getting-started/installation/

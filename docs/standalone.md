@@ -1,6 +1,6 @@
 # Standalone version
 
-The same app on a friend's own PC, without Home Assistant. Planned 2026-12-29; steps 1–8 of the build order are built. Ideas for after the first version are in [future-enhancements.md](future-enhancements.md) (Standalone version, later).
+The same app on a friend's own PC, without Home Assistant. Planned 2026-12-29; everything but the trial with friends (step 9) is done. Ideas for after the first version are in [future-enhancements.md](future-enhancements.md) (Standalone version, later).
 
 ## First version
 
@@ -131,7 +131,9 @@ What was found (2026-12-29):
 
 **Done when:** `LICENSE` and the notices are in the zip.
 
-### 9. Install guide and trial
+### 9. Install guide and trial (guide written 2026-12-29)
+The guide is [install.md](install.md); the trial's steps and checklists are in [trial.md](trial.md).
+
 - A guide for Windows and Mac: install `uv`, download, first start, connect an AI assistant, update, where the data is, back up, remove.
 - Cover the unsigned-app warnings: SmartScreen on Windows; on recent macOS, System Settings → Privacy & Security → Open Anyway (right-click → Open no longer works there). Check the wording on real machines.
 - One friend on each system follows it without help; then update both to a second release and check their designs survive.

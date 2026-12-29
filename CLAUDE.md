@@ -13,6 +13,7 @@ Ohm Sweet Ohm is a personal electronics workbench: a library of off-the-shelf mo
 | `docs/pages.md` | Pages, the design canvas, components, visual style |
 | `docs/mvp.md` | Phase 1 scope, build order, decisions |
 | `docs/standalone.md` | Standalone version (no Home Assistant): decisions, build order |
+| `docs/install.md`, `docs/trial.md` | Install guide for users of the standalone version; the trial with friends |
 | `docs/future-enhancements.md` | Phase 2 (Wokwi simulation, firmware) and ideas |
 
 ## Where things live

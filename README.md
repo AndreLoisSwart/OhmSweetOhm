@@ -8,7 +8,7 @@ A self-hosted electronics workbench for hobby builds made from off-the-shelf mod
 
 An AI assistant can work alongside you over [MCP](https://modelcontextprotocol.io), such as Claude, Codex, Copilot in VS Code or Cursor: it can read and review designs, build new ones, add parts from datasheets and lay circuits out on a board. It works on the same data as the UI, under the same rules.
 
-It runs as a Home Assistant add-on and sits alongside its sibling app, Shelf-help, which tracks component stock and projects.
+It runs on its own on Windows, Mac or Linux ([how to install it](docs/install.md)), or as a Home Assistant add-on, where it sits alongside its sibling app, Shelf-help, which tracks component stock and projects.
 
 > This is a personal project. I build and maintain it alone, so I'm not accepting contributions. You're welcome to use the code and change it, but not to make money from the app itself: see [License](#license).
 
@@ -55,12 +55,14 @@ It runs as a Home Assistant add-on and sits alongside its sibling app, Shelf-hel
 Design choices:
 - **The connection list is the truth.** A design is placed parts plus pin-to-pin wires. The canvas is only a view of it, and nets and check results are always computed, never stored, so the UI and the assistant can't drift apart.
 - **The code is organised by feature** (`backend/app/modules/<feature>/`, `frontend/src/features/<feature>/`). Routers are thin and the business rules live in services.
-- **Access is locked down by default.** The app is reachable only through Home Assistant Ingress, so HA handles login. The optional LAN port serves only `/mcp` and needs a random bearer token, compared in constant time. Trust is based on the connection's own address and never on forwarded headers.
+- **Access is locked down by default.** On its own, the app answers only to the PC it runs on, and refuses requests from other websites. As an add-on, it's reachable only through Home Assistant Ingress, so HA handles login. The optional LAN port serves only `/mcp` and needs a random bearer token, compared in constant time. Trust is based on the connection's own address and never on forwarded headers.
 - **Wire and pin data stay Wokwi-compatible**, so simulation export loses nothing.
 
 Design docs live in [`docs/`](docs/): [overview](docs/project-overview.md), [data model](docs/data-model.md), [checks](docs/checks.md), [MCP](docs/mcp.md), [pages](docs/pages.md), [scope and decisions](docs/mvp.md).
 
-## Running it locally
+## Running it from source
+
+To just use the app, follow the [install guide](docs/install.md) instead.
 
 You need [uv](https://docs.astral.sh/uv/) and Node 24.
 
