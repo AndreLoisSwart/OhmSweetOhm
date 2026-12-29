@@ -14,7 +14,10 @@ from app.modules.parts.footprint import PITCH_MM, from_sides
 from app.modules.parts.models import PinSide
 from app.modules.parts.schemas import PartCreate
 
-CHECK = "Typed from the maker's pinout by Claude. Check it against your board before relying on it."
+CHECK = (
+    "Typed from the maker's pinout by an AI assistant. Check it against your board before "
+    "relying on it."
+)
 
 
 def pin(side: str, name: str, kind: str = "gpio", **fields) -> dict:

@@ -168,7 +168,9 @@ export function ChangedNotice({
     >
       <Bot className="size-4 shrink-0" />
       <span className="flex-1">
-        {who === 'claude' ? `Claude changed this ${what}.` : `This ${what} was changed elsewhere.`}
+        {who === 'claude'
+          ? `An AI assistant changed this ${what}.`
+          : `This ${what} was changed elsewhere.`}
       </span>
       <Button variant="link" size="sm" className="h-auto px-0" onClick={onHistory}>
         History

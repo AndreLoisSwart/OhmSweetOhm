@@ -6,7 +6,7 @@
 
 A self-hosted electronics workbench for hobby builds made from off-the-shelf modules (ESP32 and Arduino boards, sensor breakouts, displays, relays). You keep a library of parts with their real pinouts, wire them together on a canvas, and the server checks the circuit for mistakes before you power anything up. From the same design it lays the circuit out on stripboard and generates firmware scaffolding.
 
-Claude is built in as a collaborator over [MCP](https://modelcontextprotocol.io): it can read and review designs, build new ones, add parts from datasheets and lay circuits out on a board. It works on the same data as the UI, under the same rules.
+An AI assistant can work alongside you over [MCP](https://modelcontextprotocol.io), such as Claude, Codex, Copilot in VS Code or Cursor: it can read and review designs, build new ones, add parts from datasheets and lay circuits out on a board. It works on the same data as the UI, under the same rules.
 
 It runs as a Home Assistant add-on and sits alongside its sibling app, Shelf-help, which tracks component stock and projects.
 
@@ -18,7 +18,7 @@ It runs as a Home Assistant add-on and sits alongside its sibling app, Shelf-hel
 - Parts with pins, pin kinds (power, ground, GPIO, I2C, SPI, UART…), alternate functions, voltages, I2C addresses, datasheets, notes, tags and attachments
 - Pin editor with header order and a live preview of the part card, plus a footprint editor in mm for board layouts
 - A starter set of about 20 common modules, typed from the makers' pinouts
-- Parts added by Claude stay *unverified* until checked against the real board, because a wrong pinout can kill a board
+- Parts added by an AI assistant stay *unverified* until checked against the real board, because a wrong pinout can kill a board
 
 **Wiring designs**
 - Drag-and-drop canvas (React Flow) with automatic wire routing, net highlighting, undo/redo and full revision history
@@ -36,10 +36,10 @@ It runs as a Home Assistant add-on and sits alongside its sibling app, Shelf-hel
 - A drift check that compares a firmware repo's pin map with the current design
 - Export to Wokwi's `diagram.json` for simulation
 
-**Claude over MCP**
+**AI assistants over MCP**
 - About 45 tools covering parts, designs, checks, layouts and firmware
-- Guard rails are enforced on the server, not left to the prompt: no deletes through MCP, every change saves a revision first, free text is append-only, and parts Claude creates start out unverified
-- Layouts are also described to Claude as a text picture of the board, so it can reason about holes and strips
+- Guard rails are enforced on the server, not left to the prompt: no deletes through MCP, every change saves a revision first, free text is append-only, and parts an assistant creates start out unverified
+- Layouts are also described to the assistant as a text picture of the board, so it can reason about holes and strips
 
 ## Architecture
 
@@ -53,7 +53,7 @@ It runs as a Home Assistant add-on and sits alongside its sibling app, Shelf-hel
 | Tests | pytest (≈200 tests), Vitest |
 
 Design choices:
-- **The connection list is the truth.** A design is placed parts plus pin-to-pin wires. The canvas is only a view of it, and nets and check results are always computed, never stored, so the UI and Claude can't drift apart.
+- **The connection list is the truth.** A design is placed parts plus pin-to-pin wires. The canvas is only a view of it, and nets and check results are always computed, never stored, so the UI and the assistant can't drift apart.
 - **The code is organised by feature** (`backend/app/modules/<feature>/`, `frontend/src/features/<feature>/`). Routers are thin and the business rules live in services.
 - **Access is locked down by default.** The app is reachable only through Home Assistant Ingress, so HA handles login. The optional LAN port serves only `/mcp` and needs a random bearer token, compared in constant time. Trust is based on the connection's own address and never on forwarded headers.
 - **Wire and pin data stay Wokwi-compatible**, so simulation export loses nothing.

@@ -1,12 +1,15 @@
 import { Check, Copy, Eye, EyeOff, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
+import { useGetAppInfo } from '@/api/generated/app-info/app-info'
 import { useGetMcpToken, useRegenerateMcpToken } from '@/api/generated/mcp/mcp'
 import { ConfirmDialog } from '@/components/confirm-dialog'
+import { NativeSelect } from '@/components/native-select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { copyText } from '@/lib/copy-text'
+import { MCP_CLIENTS } from './mcp-clients'
 
 const MASK = '•'.repeat(12)
 
@@ -53,115 +56,146 @@ function Snippet({
   )
 }
 
-/** Connecting Claude Code and Claude Desktop over the direct port (docs/mcp.md). */
-export function McpSetting() {
-  const { data } = useGetMcpToken()
-  const regenerate = useRegenerateMcpToken()
-  const [shown, setShown] = useState(false)
+/** The add-on's direct port, for assistants elsewhere on the network: needs the token. */
+function useAddOnAddress(standalone: boolean) {
   // The address HA was opened on is usually right; the port is the add-on's host port.
   const [host, setHost] = useState(window.location.hostname)
   const [port, setPort] = useState('8097')
-
-  const token = data?.token ?? ''
+  const { data } = useGetMcpToken({ query: { enabled: !standalone } })
   const url = `http://${host.trim() || 'homeassistant.local'}:${port.trim() || '8097'}/mcp`
-  const claudeCode = `claude mcp add --transport http ohm-sweet-ohm ${url} --header "Authorization: Bearer ${token}"`
-  const claudeDesktop = JSON.stringify(
-    {
-      mcpServers: {
-        'ohm-sweet-ohm': {
-          command: 'npx',
-          // The header comes from env, as some systems split arguments on spaces.
-          args: [
-            '-y',
-            'mcp-remote',
-            url,
-            '--allow-http',
-            '--header',
-            'Authorization:${AUTH_HEADER}',
-          ],
-          env: { AUTH_HEADER: `Bearer ${token}` },
-        },
-      },
-    },
-    null,
-    2,
+  return { host, setHost, port, setPort, url, token: data?.token ?? '' }
+}
+
+function TokenField({
+  token,
+  shown,
+  setShown,
+}: {
+  token: string
+  shown: boolean
+  setShown: (shown: boolean) => void
+}) {
+  const regenerate = useRegenerateMcpToken()
+  return (
+    <div className="grid gap-2">
+      <Label>Token</Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-3 py-2 text-xs">
+          {token ? (shown ? token : MASK) : 'Loading…'}
+        </code>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setShown(!shown)}
+          aria-label={shown ? 'Hide token' : 'Show token'}
+        >
+          {shown ? <EyeOff /> : <Eye />}
+          {shown ? 'Hide' : 'Show'}
+        </Button>
+        {token && <CopyButton text={token} label="Copy token" />}
+        <ConfirmDialog
+          title="Make a new token?"
+          description="Connected AI assistants stop working until you update them with the new token."
+          confirmLabel="Make new token"
+          onConfirm={() => regenerate.mutate()}
+          trigger={
+            <Button variant="outline" size="sm">
+              <RefreshCw />
+              New token
+            </Button>
+          }
+        />
+      </div>
+    </div>
   )
+}
+
+function Connection({ standalone }: { standalone: boolean }) {
+  const addOn = useAddOnAddress(standalone)
+  const [shown, setShown] = useState(false)
+  const [clientId, setClientId] = useState(MCP_CLIENTS[0].id)
+  const client = MCP_CLIENTS.find((c) => c.id === clientId)!
+  const token = standalone ? null : addOn.token
+  // Always 127.0.0.1: "localhost" can mean IPv6 first, which the app doesn't listen on.
+  const url = standalone ? `http://127.0.0.1:${window.location.port || '80'}/mcp` : addOn.url
 
   return (
-    <section className="grid gap-4">
-      <div>
-        <h2 className="text-lg font-semibold">Claude (MCP)</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Lets Claude Code and Claude Desktop on your network or VPN read your parts and build
-          designs. Every change Claude makes to a design is saved in its History first, so it can be
-          undone. First give port 8097 a host port in the add-on's Network settings in Home
-          Assistant. That port only serves Claude, and only with this token.
-        </p>
-      </div>
+    <>
+      <p className="-mt-3 text-sm text-muted-foreground">
+        {standalone
+          ? 'Lets an AI assistant on this PC read your parts and build designs, while the app is running.'
+          : 'Lets an AI assistant on your network or VPN read your parts and build designs.'}{' '}
+        Every change it makes to a design is saved in its History first, so it can be undone.
+        {!standalone &&
+          " First give port 8097 a host port in the add-on's Network settings in Home Assistant. That port only serves AI assistants, and only with this token."}
+      </p>
 
-      <div className="grid gap-2">
-        <Label>Token</Label>
-        <div className="flex flex-wrap items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded-md bg-muted px-3 py-2 text-xs">
-            {token ? (shown ? token : MASK) : 'Loading…'}
-          </code>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShown(!shown)}
-            aria-label={shown ? 'Hide token' : 'Show token'}
-          >
-            {shown ? <EyeOff /> : <Eye />}
-            {shown ? 'Hide' : 'Show'}
-          </Button>
-          {token && <CopyButton text={token} label="Copy token" />}
-          <ConfirmDialog
-            title="Make a new token?"
-            description="Claude Code and Claude Desktop stop working until you update them with the new token."
-            confirmLabel="Make new token"
-            onConfirm={() => regenerate.mutate()}
-            trigger={
-              <Button variant="outline" size="sm">
-                <RefreshCw />
-                New token
-              </Button>
-            }
-          />
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
-        <div className="grid gap-2">
-          <Label htmlFor="mcp-host">Home Assistant address</Label>
-          <Input id="mcp-host" value={host} onChange={(e) => setHost(e.target.value)} />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="mcp-port">Host port</Label>
-          <Input
-            id="mcp-port"
-            value={port}
-            onChange={(e) => setPort(e.target.value)}
-            inputMode="numeric"
-          />
-        </div>
-      </div>
-
-      {token && (
+      {!standalone && (
         <>
-          <Snippet
-            title="Claude Code: run in a terminal"
-            text={claudeCode}
-            token={token}
-            shown={shown}
-          />
-          <Snippet
-            title="Claude Desktop: add to claude_desktop_config.json (needs Node.js)"
-            text={claudeDesktop}
-            token={token}
-            shown={shown}
-          />
+          <TokenField token={addOn.token} shown={shown} setShown={setShown} />
+          <div className="grid gap-3 sm:grid-cols-[1fr_7rem]">
+            <div className="grid gap-2">
+              <Label htmlFor="mcp-host">Home Assistant address</Label>
+              <Input
+                id="mcp-host"
+                value={addOn.host}
+                onChange={(e) => addOn.setHost(e.target.value)}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="mcp-port">Host port</Label>
+              <Input
+                id="mcp-port"
+                value={addOn.port}
+                onChange={(e) => addOn.setPort(e.target.value)}
+                inputMode="numeric"
+              />
+            </div>
+          </div>
         </>
       )}
+
+      <div className="grid gap-2">
+        <Label htmlFor="mcp-client">Your AI assistant</Label>
+        <NativeSelect
+          id="mcp-client"
+          value={clientId}
+          onChange={(e) => setClientId(e.target.value)}
+          className="w-full sm:w-72"
+        >
+          {MCP_CLIENTS.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
+            </option>
+          ))}
+        </NativeSelect>
+      </div>
+
+      {token !== '' && (
+        <Snippet
+          title={client.how}
+          text={client.snippet(url, token)}
+          token={token ?? ''}
+          shown={shown || token === null}
+        />
+      )}
+      <p className="text-xs text-muted-foreground">
+        {client.note && `${client.note} `}
+        Assistants on a web page, such as claude.ai and chatgpt.com, can&apos;t connect: they run on
+        the internet and can&apos;t reach {standalone ? 'this PC' : 'your network'}.
+      </p>
+    </>
+  )
+}
+
+/** Connecting an AI assistant (docs/mcp.md): over the add-on's direct port with a token,
+ *  or straight to this PC in standalone. */
+export function McpSetting() {
+  const { data: app } = useGetAppInfo()
+  return (
+    <section className="grid gap-4">
+      <h2 className="text-lg font-semibold">AI assistant (MCP)</h2>
+      {app && <Connection standalone={app.standalone} />}
     </section>
   )
 }

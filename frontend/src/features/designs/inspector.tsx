@@ -422,7 +422,7 @@ function DesignInspector({
                 onSave={(firmware_repo) => save({ firmware_repo })}
                 placeholder="Repo path or URL"
                 aria-label="Firmware repo"
-                title="Where this design's firmware lives. Claude checks its pins.h against the design before changing pin code."
+                title="Where this design's firmware lives. An AI assistant checks its pins.h against the design before changing pin code."
                 className="font-mono text-xs"
               />
               {design.firmware_repo && /^https?:\/\//i.test(design.firmware_repo) && (

@@ -33,7 +33,7 @@ function RevisionRow({
         <div className="text-xs text-muted-foreground">
           <span title={when(revision.created_at)}>{timeAgo(revision.created_at)}</span>
           {' · '}
-          {revision.author === 'claude' ? 'Claude' : 'You'}
+          {revision.author === 'claude' ? 'AI assistant' : 'You'}
           {' · '}
           {plural(revision.part_count, 'part')}, {plural(revision.wire_count, 'wire')}
         </div>
@@ -93,7 +93,7 @@ export function HistoryDialog({
         ) : (
           <p className="text-sm text-muted-foreground">
             No saved versions yet. One is kept when you start editing after ten minutes away, and
-            before every change Claude makes.
+            before every change an AI assistant makes.
           </p>
         )}
       </DialogContent>

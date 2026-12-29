@@ -77,7 +77,7 @@ export function VerifyNotice({ part, save, className }: SectionProps) {
     >
       <UnverifiedBadge />
       <span className="flex-1">
-        {part.created_by === 'claude' ? 'Claude entered this part. ' : ''}
+        {part.created_by === 'claude' ? 'An AI assistant entered this part. ' : ''}
         Check the pins against the maker's pinout before relying on them.
       </span>
       <Button size="sm" variant="outline" onClick={() => save({ verified: true })}>
@@ -219,7 +219,7 @@ export function PartFields({ part, save, className }: SectionProps) {
               onSave={(shelf_item_id) => save({ shelf_item_id })}
               inputMode="numeric"
               placeholder="Item id"
-              title="The matching item in Shelf-help. Claude uses it to cross-reference stock."
+              title="The matching item in Shelf-help. AI assistants use it to cross-reference stock."
               className="w-28"
             />
           </Field>

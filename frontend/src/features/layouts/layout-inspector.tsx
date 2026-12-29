@@ -307,7 +307,7 @@ function LayoutDetails({
                 onSave={(shelf_item_id) => quietly(actions.update({ shelf_item_id }))}
                 inputMode="numeric"
                 placeholder="Item id"
-                title="The board on your shelf, in Shelf-help. Claude uses it to check stock."
+                title="The board on your shelf, in Shelf-help. AI assistants use it to check stock."
                 className="h-7 w-24"
               />
             ),

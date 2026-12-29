@@ -15,10 +15,10 @@ ingress: true
 ingress_port: 8097
 panel_icon: mdi:home-lightning-bolt
 panel_title: Ohm Sweet Ohm
-# Direct LAN access for Claude (MCP), disabled by default. Enable it by setting a host
+# Direct LAN access for AI assistants (MCP), disabled by default. Enable it by setting a host
 # port in the add-on's Network settings. It serves only /mcp, with the token from
 # Settings; the app itself stays behind Ingress.
 ports:
   8097/tcp: null
 ports_description:
-  8097/tcp: Claude MCP access (token required, /mcp only)
+  8097/tcp: AI assistant (MCP) access (token required, /mcp only)

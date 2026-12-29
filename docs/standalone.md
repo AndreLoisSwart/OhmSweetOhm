@@ -72,13 +72,15 @@ To try it in dev, build the frontend and open the backend directly: `OHM_STANDAL
 
 **Done when:** no screen but the connection page (step 4) mentions Home Assistant or Shelf-help in standalone.
 
-### 4. Any AI assistant
+### 4. Any AI assistant (built 2026-12-29)
 For both versions.
 - Replace "Claude" with "AI assistant" in the history, part page, tooltips, change notices, starter parts and README. The stored author value stays `claude`: it only means "over MCP", so no migration.
-- Settings → **AI assistant (MCP)**: pick your client and get its instructions. To start: Claude Code, Claude Desktop, Cursor, VS Code, Gemini CLI, and **Other** with the plain address (and the token on HA). Take each format from the client's current docs.
+- Settings → **AI assistant (MCP)**: pick your client and get its instructions. Claude Code, Claude Desktop, VS Code (Copilot), Cursor, Codex, Antigravity (which replaced Gemini CLI), and **Other** with the plain address (and the token on HA). Take each format from the client's current docs.
 - In standalone, the address is `http://127.0.0.1:<port>/mcp`, with no token or HA text. Say which clients need Node.js for the `mcp-remote` bridge.
 - Web assistants (ChatGPT, claude.ai) can't reach localhost; the page says so.
 - The server's rules (nothing deleted, revisions, unverified parts) already hold for any client. Check that the MCP instructions name no product.
+
+Tested: Claude Code connects with the command shown, and a plain client built on the Python MCP SDK creates a design. Not tested: Claude Desktop, VS Code, Cursor, Codex and Antigravity; try at least one non-Claude product in the step 9 trial.
 
 **Done when:** Claude Code and one non-Claude client connect with the instructions shown and change a design.
 

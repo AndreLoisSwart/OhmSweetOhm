@@ -42,9 +42,9 @@ export function StarterPartsDialog({ trigger }: { trigger: ReactNode }) {
         <DialogHeader>
           <DialogTitle>Starter parts</DialogTitle>
           <DialogDescription>
-            Common boards, sensors and modules, with their pins typed from the makers' pinouts by
-            Claude. They come in unverified: check each against the board you have before relying on
-            it. Parts already in your library (by name) are skipped.
+            Common boards, sensors and modules, with their pins typed from the makers' pinouts by an
+            AI assistant. They come in unverified: check each against the board you have before
+            relying on it. Parts already in your library (by name) are skipped.
           </DialogDescription>
         </DialogHeader>
         <ul className="grid gap-1 text-sm">

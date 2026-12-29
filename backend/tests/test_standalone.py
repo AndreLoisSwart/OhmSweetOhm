@@ -146,3 +146,10 @@ def test_build_sheet_leaves_shelf_help_out(standalone):
     ).json()
     sheet = standalone.get(f"/api/layouts/{layout['id']}/build-sheet").json()
     assert sheet["shopping"][0] == "Stripboard, 24 × 37 holes, 2.54 mm pitch"
+
+
+def test_nothing_sent_over_mcp_names_one_assistant(standalone):
+    """Any AI assistant may be reading (docs/standalone.md, step 4)."""
+    tools = standalone.post("/mcp", json=TOOLS_LIST, headers=MCP_HEADERS).json()["result"]
+    for text in (instructions(True), instructions(False), str(tools)):
+        assert not re.search(r"\bclaude\b(?!['\"])", text, re.IGNORECASE)

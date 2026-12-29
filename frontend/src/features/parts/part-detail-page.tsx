@@ -125,7 +125,8 @@ export function PartDetailPage() {
 
       <p className="mt-10 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
         Added {formatDate(part.created_at)}
-        {part.created_by === 'claude' && ' by Claude'} · Updated {formatDate(part.updated_at)}
+        {part.created_by === 'claude' && ' by an AI assistant'} · Updated{' '}
+        {formatDate(part.updated_at)}
         {part.verified && (
           <Button
             variant="link"

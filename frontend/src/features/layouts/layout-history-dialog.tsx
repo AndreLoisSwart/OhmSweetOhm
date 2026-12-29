@@ -52,7 +52,7 @@ export function LayoutHistoryDialog({
                     <div className="text-sm">{revision.summary}</div>
                     <div className="text-xs text-muted-foreground">
                       {timeAgo(revision.created_at)} ·{' '}
-                      {revision.author === 'claude' ? 'Claude' : 'You'}
+                      {revision.author === 'claude' ? 'AI assistant' : 'You'}
                     </div>
                   </div>
                   {!readOnly && (
@@ -74,7 +74,7 @@ export function LayoutHistoryDialog({
         ) : (
           <p className="text-sm text-muted-foreground">
             No saved versions yet. One is kept when you start editing after ten minutes away, and
-            before every change Claude makes.
+            before every change an AI assistant makes.
           </p>
         )}
       </DialogContent>

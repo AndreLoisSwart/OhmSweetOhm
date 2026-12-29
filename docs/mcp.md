@@ -1,7 +1,10 @@
 # MCP server
 
+Any AI assistant that speaks MCP over streamable HTTP can use this server; these docs say "Claude" for short, and the app says "AI assistant". The stored author `claude` means "over MCP".
+
 Claude reaches Ohm Sweet Ohm over MCP at `/mcp`. The setup copies Shelf-help's phase 1, which is proven:
-- **Access:** the direct port serves only `/mcp`, with a bearer token kept in `/data/mcp-token`. Settings shows the token and generates the Claude Code command and Claude Desktop config.
+- **Access:** the direct port serves only `/mcp`, with a bearer token kept in `/data/mcp-token`. Settings shows the token and generates the command or config for each client. Standalone needs no token (standalone.md).
+- **Client formats** live in `frontend/src/features/settings/mcp-clients.ts`, checked against each client's docs on 2026-12-29: Claude Code, Claude Desktop (through `mcp-remote`, as its own connectors only reach public addresses), VS Code's Copilot, Cursor (its docs are now under Grok Build), Codex (shared with the ChatGPT desktop app) and Antigravity (replaced Gemini CLI in June 2026). They change often: check again before a release.
 - **Implementation:** stateless JSON responses. Tools call the REST router functions, so rules and outputs are shared.
 - **Errors:** refusals reach Claude with their reason. Anything unexpected is reported only as a failure.
 
