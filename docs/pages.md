@@ -136,7 +136,10 @@ Below 1280 px wide (the board needs the room) the tray and Inspector become over
   - the outline dashed when socketed, solid when soldered;
   - grey leads from the body to any pin outside it (a resistor's bent legs), faint on the copper side; not copper, so never in a net's colour;
   - the ref in the corner.
-- **Connectors and top jumpers:** drawn over the parts. A connector shows its housing, with a thick line on the side it faces, and a screw terminal a dashed box for the room its wires need; one with a colour has its pins filled in it.
+- **Connectors and top jumpers:** drawn over the parts. A connector shows its housing, with a thick line on the side it faces, and a screw terminal a dashed box for the room its wires need; one with a colour has its housing outlined in it.
+  - **Pins** are filled in their net's colour, like part pins (grey when not wired, blank when carrying nothing), and numbered as in the Inspector. Pin 1 is square, the others round.
+  - **Pin names** (`board/connector-labels.ts`) show beside the selected or hovered connector: the pin alone (`GPIO21`) when the whole connector goes to one part, else with its part (`esp.GPIO21`). They sit in front of the housing, or behind it when the board's edge leaves no room, and are turned when the pins run along a strip. The header's tag button keeps them on for every connector (remembered in this browser).
+  - **Inspector and board together:** pointing at a row in a connector's pin list rings that pin on the board; clicking its number, or its picker, keeps it ringed. Clicking a pin on the board marks its row.
 - **The ratsnest:** dashed lines in the net's colour, from the API's `links`.
 - **Build order** (step 24): the header's **Build order** button, or **B**, opens a bar over the bottom of the board: ⏮ *Step 2 · 3 of 4* ⏭ with the step's refs, ← and → (or the skip buttons) to move, the **Ghost later steps** switch (shared with the schematic and remembered in this browser), and Exit (or Esc, or B). Stepping only: the order is numbered on the schematic, and with no order yet the bar links there.
   - **Prepare the board** comes first when there are cuts or a stripboard's bottom links, listing how many.

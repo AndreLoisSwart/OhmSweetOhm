@@ -14,6 +14,7 @@ import {
   PanelRightOpen,
   Printer,
   Redo2,
+  Tag,
   Undo2,
   Waypoints,
   X,
@@ -48,6 +49,7 @@ import { usePanels } from '@/features/designs/use-panels'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
 import { cn } from '@/lib/utils'
 import { BoardCanvas } from './board/board-canvas'
+import { savedPinNames, savePinNames } from './board/connector-labels'
 import { type BoardHighlight, NO_HIGHLIGHT } from './board/highlight'
 import { type Cell, cellLabel, nextRotation, type Turn } from './board/geometry'
 import { middleOf, turnJumper } from './board/jumper-move'
@@ -103,6 +105,9 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
     const id = Number(params.get('select'))
     return id ? { kind: 'part', id } : null
   })
+  // The connector pin pointed at in the Inspector, ringed on the board.
+  const [hoveredPin, setHoveredPin] = useState<number | null>(null)
+  const [pinNames, setPinNames] = useState(savedPinNames)
   const [tool, setTool] = useState<Tool>('select')
   const [jumperStart, setJumperStart] = useState<Cell | null>(null)
   const [connector, setConnector] = useState<ConnectorDraft>({
@@ -378,6 +383,8 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
       selected={selected}
       actions={actions}
       readOnly={readOnly}
+      onHoverPin={setHoveredPin}
+      onPickPin={(id, pin) => setSelected({ kind: 'connector', id, pin })}
       onTraceFrom={(cell) => {
         setPicked(null)
         setPathEnds({ a: cell, b: null, waiting: true })
@@ -469,6 +476,19 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
           }}
         >
           <Waypoints />
+        </Button>
+        <Button
+          variant={pinNames ? 'secondary' : 'ghost'}
+          size={readOnly ? 'icon-sm' : 'sm'}
+          aria-label="Connector pin names"
+          aria-pressed={pinNames}
+          title="Show every connector's pin names, not just the selected one's"
+          onClick={() => {
+            savePinNames(!pinNames)
+            setPinNames(!pinNames)
+          }}
+        >
+          <Tag />
         </Button>
         <Button
           variant={build.open ? 'secondary' : 'ghost'}
@@ -578,10 +598,13 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
               selected={selected}
               onSelect={(next) => {
                 setSelected(next)
+                setHoveredPin(null)
                 // A click on the empty board, or the grey around it, also stops tracing.
                 if (next === null) setPathEnds(null)
               }}
               highlight={highlight}
+              hoveredPin={hoveredPin}
+              pinNames={pinNames}
               armed={armed}
               onPlace={place}
               onMove={(part, at) =>

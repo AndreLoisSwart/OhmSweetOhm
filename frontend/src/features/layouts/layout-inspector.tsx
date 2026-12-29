@@ -10,7 +10,7 @@ import {
   Trash2,
   Undo,
 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import type {
   ConnectorType,
@@ -499,15 +499,27 @@ function ConnectorDetails({
   layout,
   design,
   connectorId,
+  activePin,
+  onHoverPin,
+  onPickPin,
   actions,
   readOnly,
 }: {
   layout: LayoutDetail
   design: DesignDetail
   connectorId: number
+  /** The pin picked here or on the board, by its number. */
+  activePin?: number
+  onHoverPin: (pin: number | null) => void
+  onPickPin: (connectorId: number, pin: number) => void
   actions: LayoutActions
   readOnly: boolean
 }) {
+  // A pin picked on the board brings its row into view.
+  const activeRow = useRef<HTMLLIElement>(null)
+  useEffect(() => {
+    if (activePin !== undefined) activeRow.current?.scrollIntoView({ block: 'nearest' })
+  }, [connectorId, activePin])
   const c = layout.connectors.find((x) => x.id === connectorId)
   if (!c) return null
   // What a pin can carry: pins of the parts off the board, plus whatever it has now.
@@ -574,12 +586,29 @@ function ConnectorDetails({
       <Section title="Pins">
         <ul className="grid gap-1">
           {c.pins.map((pin, i) => (
-            <li key={pin.index} className="flex items-center gap-2 text-sm">
-              <span className="w-6 text-right font-mono text-xs text-muted-foreground">
+            <li
+              key={pin.index}
+              ref={pin.index === activePin ? activeRow : undefined}
+              onPointerEnter={(e) => e.pointerType === 'mouse' && onHoverPin(pin.index)}
+              onPointerLeave={() => onHoverPin(null)}
+              className={cn(
+                'flex items-center gap-2 rounded-md text-sm hover:bg-primary/10',
+                pin.index === activePin && 'bg-primary/15 ring-1 ring-primary',
+              )}
+            >
+              <button
+                type="button"
+                aria-label={`Show pin ${pin.index} on the board`}
+                aria-pressed={pin.index === activePin}
+                title="Show on the board"
+                onClick={() => onPickPin(c.id, pin.index)}
+                className="h-7 w-7 shrink-0 text-center font-mono text-xs text-muted-foreground"
+              >
                 {pin.index}
-              </span>
+              </button>
               <NativeSelect
                 value={pin.pin ?? ''}
+                onFocus={() => onPickPin(c.id, pin.index)}
                 disabled={readOnly}
                 aria-label={`What pin ${pin.index} carries`}
                 className="h-7 min-w-0 flex-1 font-mono text-xs"
@@ -730,6 +759,8 @@ export function LayoutInspector({
   readOnly,
   onDelete,
   onTraceFrom,
+  onHoverPin,
+  onPickPin,
 }: {
   layout: LayoutDetail
   design: DesignDetail
@@ -737,6 +768,10 @@ export function LayoutInspector({
   actions: LayoutActions
   readOnly: boolean
   onDelete: () => void
+  /** A connector's pin pointed at in its list, or no longer. */
+  onHoverPin: (pin: number | null) => void
+  /** A connector's pin picked in its list, to ring on the board. */
+  onPickPin: (connectorId: number, pin: number) => void
   /** Starts tracing the path from a pin; the next click on the board picks the other end. */
   onTraceFrom: (cell: Cell) => void
 }) {
@@ -754,6 +789,9 @@ export function LayoutInspector({
         layout={layout}
         design={design}
         connectorId={selected.id}
+        activePin={selected.pin}
+        onHoverPin={onHoverPin}
+        onPickPin={onPickPin}
         actions={actions}
         readOnly={readOnly}
       />

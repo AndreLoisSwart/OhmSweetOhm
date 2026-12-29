@@ -10,7 +10,8 @@ export type Selection =
   | { kind: 'part'; id: number }
   | { kind: 'jumper'; id: number }
   | { kind: 'trace'; id: number }
-  | { kind: 'connector'; id: number }
+  /** pin: the pin picked on it, by its number. */
+  | { kind: 'connector'; id: number; pin?: number }
   | null
 
 export interface CutTarget extends Cell {

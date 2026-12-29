@@ -17,6 +17,7 @@ import type {
   LayoutPartOut,
 } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
+import { inkOn, NAME_SIZE, placeNames } from './connector-labels'
 import { type BoardHighlight, PLACEMENT_MIME } from './highlight'
 import {
   type BoardView,
@@ -79,6 +80,9 @@ const STEP_FILTER: Record<Level, string | undefined> = {
 /** Bare copper, carrying no net. */
 const COPPER = 'oklch(0.72 0.11 60)'
 
+/** Half a connector pin's width: nearly fills its hole's space. */
+const PIN_RADIUS = STEP * 0.45
+
 const MIN_ZOOM = 0.25
 const MAX_ZOOM = 4
 
@@ -106,6 +110,8 @@ export function BoardCanvas({
   selected,
   onSelect,
   highlight,
+  hoveredPin,
+  pinNames,
   armed,
   onPlace,
   onMove,
@@ -132,6 +138,10 @@ export function BoardCanvas({
   selected: Selection
   onSelect: (selection: Selection) => void
   highlight: BoardHighlight
+  /** The selected connector's pin being pointed at in the Inspector, by its number. */
+  hoveredPin: number | null
+  /** Every connector's pin names shown, not just the selected or hovered one's. */
+  pinNames: boolean
   /** A placement from the tray waiting to be put down with a click (touch). */
   armed: number | null
   onPlace: (placementId: number, at: Cell) => void
@@ -182,6 +192,8 @@ export function BoardCanvas({
   const pan = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null)
   // Where the pointer is on the drawing, for the tools' previews.
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null)
+  // The connector under the pointer: its pins' names show.
+  const [hoveredConnector, setHoveredConnector] = useState<number | null>(null)
   const hoverCell = hover ? cellAt(hover.x, hover.y, view) : null
 
   // Whether the user has panned or zoomed since the last fit.
@@ -313,7 +325,9 @@ export function BoardCanvas({
   const onConnectorDown = (event: ReactPointerEvent, connector: ConnectorOut) => {
     if (event.button !== 0 || !selecting) return
     event.stopPropagation()
-    onSelect({ kind: 'connector', id: connector.id })
+    const at = cellFrom(event.clientX, event.clientY)
+    const pin = connector.pins.find((p) => p.strip === at.strip && p.hole === at.hole)?.index
+    onSelect({ kind: 'connector', id: connector.id, pin })
     if (readOnly) return
     capture(event)
     setDrag({
@@ -793,6 +807,8 @@ export function BoardCanvas({
                   opacity={STEP_OPACITY[shading?.connector(c.id) ?? 'normal']}
                   style={{ filter: STEP_FILTER[shading?.connector(c.id) ?? 'normal'] }}
                   onPointerDown={(e) => onConnectorDown(e, c)}
+                  onPointerEnter={() => setHoveredConnector(c.id)}
+                  onPointerLeave={() => setHoveredConnector((id) => (id === c.id ? null : id))}
                   className={cn('group', selecting && !readOnly && 'cursor-grab')}
                 >
                   {clear && (
@@ -811,51 +827,89 @@ export function BoardCanvas({
                       rx={2}
                       className={cn(
                         'fill-foreground/5 transition-colors group-hover:fill-primary/10',
-                        isSelected ? 'stroke-primary' : 'stroke-foreground/45',
+                        isSelected ? 'stroke-primary' : !c.color && 'stroke-foreground/45',
                       )}
-                      strokeWidth={isSelected ? 2 : 1.25}
+                      stroke={isSelected ? undefined : (c.color ?? undefined)}
+                      strokeWidth={isSelected || c.color ? 2 : 1.25}
                     />
                   )}
                   {front && (
                     <line
                       {...front}
-                      className={isSelected ? 'stroke-primary' : 'stroke-foreground/70'}
+                      className={cn(
+                        isSelected ? 'stroke-primary' : !c.color && 'stroke-foreground/70',
+                      )}
+                      stroke={isSelected ? undefined : (c.color ?? undefined)}
                       strokeWidth={3}
                       strokeLinecap="round"
                     />
                   )}
-                  {c.pins.map(
-                    (p) =>
-                      p.strip != null &&
-                      p.hole != null && (
+                  {c.pins.map((p) => {
+                    if (p.strip == null || p.hole == null) return null
+                    const net = p.pin ? netOf.get(p.pin) : undefined
+                    const fill = p.pin ? pinColor(p.pin) : null
+                    const lit =
+                      highlight.holes.has(cellLabel({ strip: p.strip, hole: p.hole })) ||
+                      (p.pin != null && highlight.pins.has(p.pin))
+                    return (
+                      <g key={p.index}>
+                        {/* Pin 1 square, the others round, as on a printed board. */}
                         <rect
-                          key={p.index}
-                          x={holeX(p.hole, view) - STEP * 0.45}
-                          y={stripY(p.strip) - STEP * 0.45}
-                          width={STEP * 0.9}
-                          height={STEP * 0.9}
-                          rx={2}
+                          x={holeX(p.hole, view) - PIN_RADIUS}
+                          y={stripY(p.strip) - PIN_RADIUS}
+                          width={PIN_RADIUS * 2}
+                          height={PIN_RADIUS * 2}
+                          rx={p.index === 1 ? 1.5 : PIN_RADIUS}
                           className={cn(
-                            !c.color && 'fill-foreground/15',
-                            isSelected ? 'stroke-primary' : !c.color && 'stroke-foreground/70',
+                            !fill && 'fill-card',
+                            lit
+                              ? 'stroke-status-red'
+                              : isSelected
+                                ? 'stroke-primary'
+                                : 'stroke-foreground/70',
                           )}
-                          fill={c.color ?? undefined}
-                          fillOpacity={c.color ? 0.45 : undefined}
-                          stroke={!isSelected && c.color ? c.color : undefined}
-                          strokeWidth={isSelected ? 2.5 : 1.5}
+                          fill={fill ?? undefined}
+                          fillOpacity={0.85}
+                          strokeWidth={lit ? 3 : isSelected ? 2 : 1.25}
                         >
                           <title>
                             {c.ref} pin {p.index}: {p.pin ?? 'nothing'}
+                            {p.pin && (net ? ` · ${net}` : ' · not wired')}
                           </title>
                         </rect>
-                      ),
-                  )}
+                        <text
+                          x={holeX(p.hole, view)}
+                          y={stripY(p.strip)}
+                          fontSize={11}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          className={cn(
+                            'pointer-events-none font-mono font-bold',
+                            !fill && 'fill-foreground',
+                          )}
+                          fill={fill ? inkOn(fill) : undefined}
+                        >
+                          {p.index}
+                        </text>
+                      </g>
+                    )
+                  })}
                   {c.pins[0]?.strip != null && c.pins[0]?.hole != null && (
                     <text
-                      x={holeX(c.pins[0].hole, view) + 6}
-                      y={stripY(c.pins[0].strip) - 9}
+                      x={body ? body.x : holeX(c.pins[0].hole, view) + 6}
+                      // Clear of the pins' names when those go above.
+                      y={
+                        !body
+                          ? stripY(c.pins[0].strip) - 14
+                          : placeNames(c, view).side === 'up'
+                            ? body.y + body.height + 11
+                            : body.y - 4
+                      }
                       fontSize={10}
                       className="pointer-events-none fill-foreground font-mono font-semibold"
+                      stroke="var(--card)"
+                      strokeWidth={3}
+                      paintOrder="stroke"
                     >
                       {c.ref}
                     </text>
@@ -923,6 +977,72 @@ export function BoardCanvas({
               onGrab={(event, grab) => onLinkDown(event, 'trace', selectedTrace.id, grab)}
             />
           )}
+          {/* Connector pins' names, over everything they'd otherwise be lost under. */}
+          {layout.connectors.map((c) => {
+            const isSelected = selected?.kind === 'connector' && selected.id === c.id
+            if (c.strip == null || !(pinNames || isSelected || hoveredConnector === c.id))
+              return null
+            const active = isSelected ? (hoveredPin ?? selected.pin) : undefined
+            const pin = c.pins.find((p) => p.index === active)
+            const dragging = drag?.kind === 'connector' && drag.id === c.id
+            const dx = dragging ? drag.dHole * STEP * (flipped ? -1 : 1) : 0
+            const dy = dragging ? drag.dStrip * STEP : 0
+            return (
+              <g
+                key={c.id}
+                transform={`translate(${dx} ${dy})`}
+                opacity={STEP_OPACITY[shading?.connector(c.id) ?? 'normal']}
+                className="pointer-events-none"
+              >
+                {placeNames(c, view).names.map((n) => (
+                  <g
+                    key={n.index}
+                    transform={
+                      n.turned
+                        ? `rotate(-90 ${n.x + n.width / 2} ${n.y + n.height / 2})`
+                        : undefined
+                    }
+                  >
+                    <rect
+                      x={n.x}
+                      y={n.y}
+                      width={n.width}
+                      height={n.height}
+                      rx={3}
+                      className={
+                        n.index === active ? 'fill-primary' : 'fill-card stroke-foreground/25'
+                      }
+                    />
+                    <text
+                      x={n.x + n.width / 2}
+                      y={n.y + n.height / 2}
+                      fontSize={NAME_SIZE}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      className={cn(
+                        'font-mono',
+                        n.index === active
+                          ? 'fill-primary-foreground font-semibold'
+                          : 'fill-foreground',
+                      )}
+                    >
+                      {n.text}
+                    </text>
+                  </g>
+                ))}
+                {pin?.strip != null && pin.hole != null && (
+                  <circle
+                    cx={holeX(pin.hole, view)}
+                    cy={stripY(pin.strip)}
+                    r={PIN_RADIUS + 4}
+                    fill="none"
+                    className="stroke-primary"
+                    strokeWidth={3}
+                  />
+                )}
+              </g>
+            )
+          })}
           {/* Ratsnest: what the board doesn't join yet. */}
           {layout.links.map((link, i) => (
             <line
@@ -1266,7 +1386,7 @@ function ConnectorGhost({
             y={stripY(at.strip + Math.round(across)) - STEP * 0.45}
             width={STEP * 0.9}
             height={STEP * 0.9}
-            rx={2}
+            rx={i === 0 ? 1.5 : PIN_RADIUS}
             className={cn('stroke-primary', i === 0 ? 'fill-primary/60' : 'fill-primary/30')}
           />
         )
