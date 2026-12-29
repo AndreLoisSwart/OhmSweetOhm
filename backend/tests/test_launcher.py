@@ -5,11 +5,13 @@ import os
 import shutil
 import signal
 import socket
+import sqlite3
 import subprocess
 import sys
 import threading
 import time
 import urllib.request
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -217,6 +219,17 @@ def test_waits_for_a_copy_that_is_still_starting():
 def test_a_port_that_never_answers():
     with launcher.open_port(0) as sock:
         assert launcher.who_answers(sock.getsockname()[1], wait=0) is None
+
+
+def test_data_from_a_newer_version(launch, tmp_path):
+    data = tmp_path / "my data"
+    data.mkdir()
+    with closing(sqlite3.connect(data / "ohm-sweet-ohm.db")) as conn, conn:
+        conn.execute("CREATE TABLE alembic_version (version_num VARCHAR(32))")
+        conn.execute("INSERT INTO alembic_version VALUES ('ffff00000000')")
+    run = launch(free_port())
+    assert run.finish() == 1
+    assert "newer version" in run.output() and "Traceback" not in run.output()
 
 
 def test_missing_pages(launch, tmp_path):

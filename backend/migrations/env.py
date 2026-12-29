@@ -37,21 +37,25 @@ def run_migrations_online() -> None:
     settings.ensure_data_dirs()
     # Foreign keys off: SQLite batch migrations recreate tables, which would
     # otherwise trip or cascade through them. Checked once the migration is done.
-    engine = create_db_engine(settings.database_url, foreign_keys=False)
-    with engine.connect() as connection:
-        # render_as_batch: SQLite can't ALTER most things, so Alembic recreates tables.
-        context.configure(
-            connection=connection,
-            target_metadata=target_metadata,
-            render_as_batch=True,
-            render_item=render_item,
-        )
-        with context.begin_transaction():
-            context.run_migrations()
-        violations = connection.execute(text("PRAGMA foreign_key_check")).all()
-        if violations:
-            raise RuntimeError(f"Migration left foreign key violations: {violations}")
-    engine.dispose()
+    # The standalone version migrates a copy (app/core/upgrade.py).
+    url = config.attributes.get("database_url", settings.database_url)
+    engine = create_db_engine(url, foreign_keys=False)
+    try:
+        with engine.connect() as connection:
+            # render_as_batch: SQLite can't ALTER most things, so Alembic recreates tables.
+            context.configure(
+                connection=connection,
+                target_metadata=target_metadata,
+                render_as_batch=True,
+                render_item=render_item,
+            )
+            with context.begin_transaction():
+                context.run_migrations()
+            violations = connection.execute(text("PRAGMA foreign_key_check")).all()
+            if violations:
+                raise RuntimeError(f"Migration left foreign key violations: {violations}")
+    finally:
+        engine.dispose()
 
 
 if context.is_offline_mode():

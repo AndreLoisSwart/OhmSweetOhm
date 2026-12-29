@@ -33,8 +33,12 @@ class Settings(BaseSettings):
         return LOOPBACK if self.standalone else self.trusted_clients
 
     @property
+    def database_path(self) -> Path:
+        return self.data_dir / "ohm-sweet-ohm.db"
+
+    @property
     def database_url(self) -> str:
-        return f"sqlite:///{self.data_dir / 'ohm-sweet-ohm.db'}"
+        return f"sqlite:///{self.database_path}"
 
     @property
     def attachments_dir(self) -> Path:

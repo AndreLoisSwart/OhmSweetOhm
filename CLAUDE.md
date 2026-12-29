@@ -29,7 +29,7 @@ Go straight to these instead of searching. Backend modules are in `backend/app/m
 | Firmware, Wokwi | `firmware/` (`pinmap.py`, `bringup.py`, `platformio.py`, `wokwi.py`) | `designs/pin-map-dialog.tsx`, `designs/firmware-files*.tsx` |
 | MCP tools | `mcp/server.py` (designs and parts), `mcp/layout_tools.py` | `settings/mcp-setting.tsx` |
 | Tags, attachments | `tags/`, `attachments/` | `tags/`, `attachments/` |
-| Standalone start (no Home Assistant) | `launcher.py` in `backend/app/`; `ohm.bat`, `ohm.command`, `ohm.sh` at the repo root run it | — |
+| Standalone start (no Home Assistant) | `launcher.py` in `backend/app/`, `core/upgrade.py` (safe migrations); `ohm.bat`, `ohm.command`, `ohm.sh` at the repo root run it | — |
 | Access, config, DB, serving the frontend | `backend/app/core/` (`access.py`, `app_info.py`, `config.py`, `frontend.py`) | `frontend/src/lib/` (`base-path.ts`, `connection.ts`) |
 
 Tests sit next to the code in the frontend (`*.test.ts`) and in `backend/tests/test_<feature>.py`. `.ignore` keeps generated files (`openapi.json`, `src/api/generated/`) and lock files out of searches; read them by path.
@@ -42,7 +42,7 @@ Tests sit next to the code in the frontend (`*.test.ts`) and in `backend/tests/t
 - **The connection list is the truth.** The canvas only reads and writes placements and wires through the API; nothing about a design lives only in the frontend.
 - **Nets and check results are computed.** Never store them.
 - **Every change to a design through MCP saves a revision first.** No deletes through MCP; free text is append-only for Claude.
-- **Every schema change gets an Alembic migration.** Regenerate the TypeScript API client after any API change; never hand-write API types.
+- **Every schema change gets an Alembic migration.** Never edit one that is on `main`; write it for a database with data in it, nulls included (docs/standalone.md, step 6). Regenerate the TypeScript API client after any API change; never hand-write API types.
 - **Business rules live in the service layer.** Routers stay thin.
 - **Ingress:** relative asset paths (Vite `base: './'`), router base path read at runtime, no absolute URLs.
 - **All persistent data goes in `/data`.**

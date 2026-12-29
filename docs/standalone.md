@@ -94,13 +94,15 @@ Tested: Claude Code connects with the command shown, and a plain client built on
 
 **Done when:** CI starts the launcher on all three systems, gets a page and stops it; second start and taken port are tested.
 
-### 6. Safe database upgrades
-- When migrations are pending, copy the database with SQLite's backup API to `backups/ohm-v<version>-<date>.db` in the data folder first. Keep the last 5.
-- If a migration fails, restore the copy, say where it is, and don't start.
+### 6. Safe database upgrades (built 2026-12-29)
+`backend/app/core/upgrade.py`, used by the launcher only; the add-on still migrates in `addon/run.sh` and relies on HA's backups.
+
+- When migrations are pending, copy the database with SQLite's backup API to `backups/ohm-<date>-before-v<version>.db` in the data folder first. Keep the last 5, pruned only after an upgrade that worked. (Named for the version upgraded *to*: the database doesn't record which one it came from.)
+- The migrations run on a second copy (`upgrading.db`), which replaces the database only when all of them worked. If one fails, or the PC goes off halfway, the database was never touched: say so, say where the backup is, and don't start. (Safer than the earlier plan to restore the backup after a failure.)
 - If the database is newer than the app, refuse to start and say to use the newer version.
 - Migration rules from here on: never edit a released migration; write each for a database with data in it; handle nulls; the backup is the rollback.
 
-**Done when:** tests cover an upgrade with data, a failing migration that restores, a newer database and the pruning of old backups.
+**Done when:** tests cover an upgrade with data, a failing migration that changes nothing, a newer database and the pruning of old backups.
 
 ### 7. Release zip
 - Pushing a tag `vX.Y.Z` runs the tests, checks the tag matches `config.yaml`, builds the frontend, and attaches the zip and its SHA-256 to a **draft** release, published by hand.

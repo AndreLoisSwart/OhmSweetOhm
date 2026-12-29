@@ -14,6 +14,7 @@ import socket
 import sys
 import threading
 import time
+import traceback
 import urllib.request
 import webbrowser
 from contextlib import contextmanager
@@ -136,19 +137,6 @@ def only_user_of(folder: Path):
         yield
 
 
-def upgrade_database() -> None:
-    from alembic import command
-    from alembic.config import Config
-
-    from app.core.config import BACKEND_DIR
-
-    # Without alembic.ini, whose logging setup would fill the window. "%" is special in
-    # Alembic's config, and may be in a folder's name.
-    config = Config()
-    config.set_main_option("script_location", str(BACKEND_DIR / "migrations").replace("%", "%%"))
-    command.upgrade(config, "head")
-
-
 def serve(sock: socket.socket, url: str, browser: bool) -> bool:
     """Runs until the window is closed or Ctrl+C. False if the app couldn't start."""
     import uvicorn
@@ -188,6 +176,7 @@ def start(port: int, browser: bool) -> int:
     configure()
     from app.core.app_info import app_version
     from app.core.config import settings
+    from app.core.upgrade import UpgradeError, upgrade
 
     version = app_version()
     url = f"http://{HOST}:{port}"
@@ -213,7 +202,14 @@ def start(port: int, browser: bool) -> int:
             raise StartError(f"Can't write to the data folder {settings.data_dir}\n{e}") from None
         with only_user_of(settings.data_dir):
             print(f"Your data is in {settings.data_dir}")
-            upgrade_database()
+            try:
+                backup = upgrade(version)
+            except UpgradeError as e:
+                if e.__cause__:  # for whoever is asked for help
+                    traceback.print_exception(e.__cause__)
+                raise StartError(str(e)) from None
+            if backup:
+                print(f"Your data was updated for this version. A copy from before is in {backup}")
             return 0 if serve(sock, url, browser) else 1
 
 
