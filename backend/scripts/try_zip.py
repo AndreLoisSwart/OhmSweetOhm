@@ -13,10 +13,11 @@ import os
 import re
 import sys
 import tempfile
+import traceback
 import zipfile
 from pathlib import Path
 
-from running import WINDOWS, WRAPPER, Running, free_port, request
+from running import WINDOWS, WRAPPER, Running, annotate, free_port, request
 
 FIRST_START_SECONDS = 400  # uv fetches Python and the packages
 JSON = {"Content-Type": "application/json"}
@@ -81,4 +82,8 @@ if __name__ == "__main__":
     options = parser.parse_args()
     # Windows may hold on to a file for a moment after the app stopped.
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
-        try_out(options.zip.resolve(), Path(temp), options.usual_data_folder)
+        try:
+            try_out(options.zip.resolve(), Path(temp), options.usual_data_folder)
+        except Exception:
+            annotate(f"The zip on {sys.platform}", traceback.format_exc())
+            raise

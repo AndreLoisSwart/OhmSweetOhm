@@ -10,6 +10,12 @@ from sqlalchemy.orm import sessionmaker  # noqa: E402
 
 from app.core.db import Base, create_db_engine, get_session, import_all_models  # noqa: E402
 from app.main import create_app  # noqa: E402
+from scripts.running import annotate  # noqa: E402
+
+
+def pytest_runtest_logreport(report) -> None:
+    if report.failed:
+        annotate(report.nodeid, report.longreprtext)
 
 
 @pytest.fixture

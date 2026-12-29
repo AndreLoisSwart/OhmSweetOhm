@@ -15,6 +15,14 @@ WINDOWS = sys.platform == "win32"
 WRAPPER = {"win32": "ohm.bat", "darwin": "ohm.command"}.get(sys.platform, "ohm.sh")
 
 
+def annotate(title: str, text: str) -> None:
+    """On GitHub, shows a failure on the run's page, readable without signing in."""
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return
+    end = text[-3000:].replace("%", "%25").replace("\r", "").replace("\n", "%0A")
+    print(f"\n::error title={title.replace(':', ' ').replace(',', ' ')}::{end}", flush=True)
+
+
 def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
