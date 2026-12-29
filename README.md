@@ -10,7 +10,7 @@ An AI assistant can work alongside you over [MCP](https://modelcontextprotocol.i
 
 It runs as a Home Assistant add-on and sits alongside its sibling app, Shelf-help, which tracks component stock and projects.
 
-> This is a personal project. I build and maintain it alone, so I'm not accepting contributions. You're welcome to read the code.
+> This is a personal project. I build and maintain it alone, so I'm not accepting contributions. You're welcome to use the code and change it, but not to make money from the app itself: see [License](#license).
 
 ## What it does
 
@@ -123,4 +123,11 @@ Build Sheet component side component and jumpers list
 
 ## License
 
-Copyright © 2026 Andre-Lois Swart. All rights reserved. The source is public to read, but no licence is granted to reuse it.
+Copyright © 2026 Andre-Lois Swart. An app for makers, by a maker: *source available*, not open source. It's under the [PolyForm Noncommercial License](https://polyformproject.org/licenses/noncommercial/1.0.0) plus a written permission for makers. In plain words (the [`LICENSE`](LICENSE) file is what counts):
+
+- **You may** use it for free, change it, and share it or your changed version for free, as long as the `LICENSE` file stays with it.
+- **What you make with it is yours,** and you may sell it, as a person or a business: products built from your designs, with the firmware in them, and the designs themselves. Paid work for a client or a paid workshop is fine too.
+- **You may not** make money from the app itself: no selling it or a changed copy, putting it in something you sell, or charging for access to it.
+- It comes **without any warranty**. Check a design yourself before you power it up.
+
+The built app contains other people's code under their own licences. The build lists them, with their texts, in `frontend/dist/third-party-licenses.md`, which is also in the release zip.

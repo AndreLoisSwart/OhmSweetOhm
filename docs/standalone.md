@@ -1,6 +1,6 @@
 # Standalone version
 
-The same app on a friend's own PC, without Home Assistant. Planned 2026-12-29; steps 1–7 of the build order are built. Ideas for after the first version are in [future-enhancements.md](future-enhancements.md) (Standalone version, later).
+The same app on a friend's own PC, without Home Assistant. Planned 2026-12-29; steps 1–8 of the build order are built. Ideas for after the first version are in [future-enhancements.md](future-enhancements.md) (Standalone version, later).
 
 ## First version
 
@@ -20,7 +20,8 @@ Not in it: one-click updates, an update banner, the Shelf-help link, a smaller t
 - **Data folder:** `%LOCALAPPDATA%\OhmSweetOhm` (Windows), `~/Library/Application Support/OhmSweetOhm` (Mac), `$XDG_DATA_HOME/OhmSweetOhm`, else `~/.local/share/OhmSweetOhm` (Linux). `OHM_DATA_DIR` overrides it.
 - **`config.yaml` stays the one place for the version.** HA needs it there, so the app reads it from that file, which ships in the image and the zip. (Replaces the earlier idea of a `VERSION` file.)
 - **Any AI assistant, not just Claude,** in the add-on too (step 4). The app says "AI assistant"; product names appear only in the connection instructions.
-- **Licence:** free to use, change and share, also for designing products to sell; nobody may sell the app itself. Leading candidate: MIT with the Commons Clause (step 8). PolyForm Noncommercial is out: it bars commercial use.
+- **Licence:** for makers, by makers. Free to use, change and share; makers may sell what they make with it, and take paid work using it; nobody may make money from the app itself. PolyForm Noncommercial 1.0.0 with our own permission for makers added (`LICENSE`, step 8). PolyForm alone doesn't cover makers who sell. The Commons Clause was dropped: it lets the app go inside a larger paid product. PolyForm Shield was too: it bars even free competing copies.
+- **The name stays** Ohm Sweet Ohm, although an iOS breadboard game has it too (step 8).
 - **The repo is public,** so friends can download releases.
 
 ## How changes reach both versions
@@ -118,12 +119,15 @@ Tested: Claude Code connects with the command shown, and a plain client built on
 3. When the tests pass, tag that commit `v<version>` and push the tag. The release workflow refuses a tag that doesn't match `config.yaml` or has no sample database.
 4. Open the draft on GitHub, write what changed in plain words, and publish it.
 
-Don't make the first one before step 8: without `LICENSE` nobody may use the zip.
-
-### 8. Licence and checks before sharing
+### 8. Licence and checks before sharing (built 2026-12-29)
 - Confirm the licence, add `LICENSE`, and explain it in plain words in the README ("source available", not "open source"). Say outright that your designs, build sheets and generated firmware are yours, products made from them may be sold, and the app or a changed copy may not.
 - Check dependency licences and ship their notices with the zip, since the built frontend contains other people's code.
 - Check the name isn't already taken by something similar.
+
+What was found (2026-12-29):
+- **Dependencies:** all under permissive licences (MIT, ISC, BSD, Apache-2.0, 0BSD, and the OFL for the Geist font), so none clashes with ours. The zip contains only the frontend's; `uv` fetches the Python packages from their makers.
+- **Notices:** the frontend build writes `third-party-licenses.md`: Vite lists the scripts it bundles, and `frontend/third-party-licenses.ts` adds the font and styles, which Vite leaves out. A new package imported in `src/index.css` must be added there.
+- **Name:** not unique. An iOS breadboard game, "Ohm Sweet Ohm", came out on 2026-10-05, and many small GitHub projects use the pun, one of them an API for electronic circuit blocks. Trademark registers weren't checked. The name stays (Decisions).
 
 **Done when:** `LICENSE` and the notices are in the zip.
 
@@ -136,4 +140,4 @@ Don't make the first one before step 8: without `LICENSE` nobody may use the zip
 
 ## Still to decide
 
-- **Licence wording (step 8).** The Commons Clause bars charging for anything whose value comes "entirely or substantially" from the app, which can include paid hosting or support. It isn't written with designs made *in* the app in mind, hence the plain statement in the README. Not legal advice.
+- **Licence check by a lawyer.** The PolyForm text is standard, but the permission for makers is our own wording. Fine among friends; have it read before sharing much wider.

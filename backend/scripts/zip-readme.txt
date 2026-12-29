@@ -24,3 +24,11 @@ To back it up, stop the app and copy that folder.
 UPDATE
 Stop the app, unpack the new zip and start that one. It finds your data by itself, and
 keeps a copy of the database from before the update in the data folder, under backups.
+
+LICENCE
+Free to use, change and share. What you make with it is yours, and you may sell it:
+products built from your designs, the firmware in them, and the designs themselves. You
+may not make money from the app itself: no selling it or a changed copy, putting it in
+something you sell, or charging for access to it. It comes without any warranty. LICENSE
+has the exact terms, and frontend/dist/third-party-licenses.md those of other people's
+code in the app.

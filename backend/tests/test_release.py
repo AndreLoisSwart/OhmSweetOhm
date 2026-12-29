@@ -23,7 +23,7 @@ TOP = f"OhmSweetOhm-v{app_version()}/"
 def archive(tmp_path_factory):
     folder = tmp_path_factory.mktemp("zip")
     (folder / "dist" / "assets").mkdir(parents=True)
-    for name in ("index.html", "assets/app.js"):
+    for name in ("index.html", "assets/app.js", "third-party-licenses.md"):
         (folder / "dist" / name).write_text("page", encoding="utf-8")
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(build_zip, "DIST", folder / "dist")
@@ -36,6 +36,7 @@ def test_zip_has_what_the_app_needs_and_no_more(archive):
     names = {name.removeprefix(TOP) for name in archive.namelist()}
     assert all(name.startswith(TOP) for name in archive.namelist())
     assert {
+        "LICENSE",
         "README.txt",
         "ohm.bat",
         "ohm.command",
@@ -47,6 +48,7 @@ def test_zip_has_what_the_app_needs_and_no_more(archive):
         "backend/migrations/env.py",
         "frontend/dist/index.html",
         "frontend/dist/assets/app.js",
+        "frontend/dist/third-party-licenses.md",
     } <= names
     extra = [n for n in names if re.search(r"tests/|scripts/|\.data|\.db$|__pycache__|\.venv", n)]
     assert extra == []

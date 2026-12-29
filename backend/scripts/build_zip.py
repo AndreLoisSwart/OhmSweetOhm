@@ -18,6 +18,7 @@ REPO = Path(__file__).resolve().parents[2]
 DIST = REPO / "frontend" / "dist"
 RUNNABLE = {"ohm.sh", "ohm.command"}
 SINGLE_FILES = [
+    "LICENSE",
     "ohm.bat",
     "ohm.command",
     "ohm.sh",
@@ -43,12 +44,11 @@ def git(*args: str) -> str:
 
 def contents(version: str) -> dict[str, bytes]:
     """Every file in the zip, by its path there."""
-    if not (DIST / "index.html").is_file():
+    # The second holds the licences of other people's code in the pages, which must go along.
+    if not all((DIST / name).is_file() for name in ("index.html", "third-party-licenses.md")):
         raise SystemExit("Build the frontend first: cd frontend && npm run build")
     tracked = git("ls-files", "-z", "--", *TRACKED_FOLDERS).split("\0")
-    # The licence and other people's notices (step 8).
-    licences = [p.name for p in REPO.glob("LICENSE*")] + [p.name for p in REPO.glob("NOTICE*")]
-    names = [*SINGLE_FILES, *filter(None, tracked), *licences]
+    names = [*SINGLE_FILES, *filter(None, tracked)]
     files = {name: (REPO / name).read_bytes() for name in names}
     for page in DIST.rglob("*"):
         if page.is_file():
@@ -59,7 +59,7 @@ def contents(version: str) -> dict[str, bytes]:
     # Line endings each system can run, whatever this copy of the repo was given.
     for name in ("ohm.bat", "ohm.sh", "ohm.command"):
         files[name] = files[name].replace(b"\r\n", b"\n")
-    for name in ("ohm.bat", "README.txt"):
+    for name in ("ohm.bat", "README.txt", "LICENSE"):
         files[name] = files[name].replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
     return files
 
