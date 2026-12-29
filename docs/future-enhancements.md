@@ -482,6 +482,8 @@ Shift-click two pins (or any holes) and the board shows the copper path between 
 
 ### Step 24: build order on the board (built 2026-11-21)
 
+**Replaced by step 29 (2026-12-29):** the board has a soldering order of its own (data-model.md, Build order on a board). On a real board the design's order gave steps with nothing on the board, joined copper reached by two routes only in the last step, and left connectors for holes already full of solder. What follows is how it was.
+
 Step through the design's build order on the board, as on the schematic. Stepping only; numbering stays on the schematic.
 
 - **Parts use the design's `build_step`.** The layout stores no order of its own.

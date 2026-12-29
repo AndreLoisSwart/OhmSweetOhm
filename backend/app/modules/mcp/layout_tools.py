@@ -29,6 +29,7 @@ from app.modules.layouts.models import (
 )
 from app.modules.layouts.schemas import (
     BuildSheetOut,
+    BuildStepOut,
     ConnectorIn,
     ConnectorUpdate,
     JumperIn,
@@ -138,10 +139,10 @@ class LayoutView(LayoutCheckView):
     jumpers: list[JumperView]
     traces: list[TraceView]
     connectors: list[ConnectorView]
-    # The design's build order on this board: 0 prepares it (cuts, stripboard bottom
-    # links), then the design's steps, then null for parts not ordered. Each jumper,
-    # trace and connector has the step it's needed at. Empty with no build order.
-    build_steps: list[int | None] = []
+    # The order to build the board in, worked out from the layout: soldering first, then
+    # plugging in by the design's build order. Each jumper, trace and connector has the
+    # number of the step it's soldered in.
+    build_steps: list[BuildStepOut] = []
 
 
 class LayoutListItem(BaseModel):
@@ -272,7 +273,7 @@ def layout_view(layout: Layout) -> LayoutView:
         shelf_item_id=layout.shelf_item_id,
         archived=layout.archived,
         picture=picture.render(board),
-        build_steps=steps.steps,
+        build_steps=[BuildStepOut.model_validate(s) for s in steps.steps],
         parts=[
             BoardPartView(
                 ref=lp.placement.ref,

@@ -42,6 +42,7 @@ from app.modules.layouts.schemas import (
     BoardPinOut,
     BodyOut,
     BuildSheetOut,
+    BuildStepOut,
     ConnectorIn,
     ConnectorOut,
     ConnectorPinOut,
@@ -190,6 +191,8 @@ def detail(layout: Layout) -> LayoutDetail:
                 )
                 if on and on.body
                 else None,
+                "step": steps.parts.get(lp.placement_id),
+                "plugged_step": steps.plugged.get(lp.placement_id),
             }
         )
     connectors = []
@@ -272,7 +275,7 @@ def detail(layout: Layout) -> LayoutDetail:
         ],
         traces=[_trace_out(board, t, steps.traces.get(t.id)) for t in layout.traces],
         joins=board.joins,
-        build_steps=steps.steps,
+        build_steps=[BuildStepOut.model_validate(s) for s in steps.steps],
         connectors=connectors,
         segments=[
             SegmentOut(

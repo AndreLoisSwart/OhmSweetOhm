@@ -494,7 +494,7 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
           variant={build.open ? 'secondary' : 'ghost'}
           size={readOnly ? 'icon-sm' : 'sm'}
           aria-pressed={build.open}
-          title="Step through the design's build order on the board (B)"
+          title="Step through building the board: what to solder when, then what to plug in (B)"
           onClick={build.toggle}
         >
           <ListOrdered />
@@ -656,7 +656,7 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
             )}
             {build.open && (
               <div className="pointer-events-none absolute inset-x-2 bottom-12 z-10 flex justify-center">
-                <BoardBuildBar build={build} designId={design.id} />
+                <BoardBuildBar build={build} />
               </div>
             )}
             <div

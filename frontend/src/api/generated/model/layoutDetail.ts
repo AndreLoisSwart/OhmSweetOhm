@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BoardType } from './boardType';
+import type { BuildStepOut } from './buildStepOut';
 import type { CheckSummary } from './checkSummary';
 import type { ConnectorOut } from './connectorOut';
 import type { CutOut } from './cutOut';
@@ -43,7 +44,7 @@ export interface LayoutDetail {
   connectors: ConnectorOut[];
   segments: SegmentOut[];
   joins: string[][];
-  build_steps: (number | null)[];
+  build_steps: BuildStepOut[];
   links: LinkOut[];
   checks: LayoutCheck[];
 }

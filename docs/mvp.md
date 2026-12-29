@@ -111,6 +111,7 @@ Packaging and the canvas are the riskiest parts, so they come first.
 
 27. **Resize a layout.** `strips` and `holes` on `PATCH /api/layouts/{id}` and MCP `update_layout`. A1 stays fixed: strips come and go at the bottom, holes at the right, nothing moves. A shrink that would leave anything on the board off it is refused, naming what's in the way and the smallest size that fits, so Claude can adjust and retry. The size is part of a layout revision and of the board's undo. A Resize… button in the layout inspector.
 28. **Double-sided perfboard** (plated-through: one pad per hole, both sides joined). `Layout.double_sided` (perfboard only) and `Trace.side`; nets don't change, the side only matters to checks (a top trace can't run under a body or housing), the build sheet and the picture. A checkbox in New layout.
+29. **The board's own build order** (2026-12-29, replaces step 24's use of the design's order). A soldering order worked out from the layout, then plugging in by the design's order; the stepper, build sheet and MCP share it. Details in `data-model.md`. No manual reordering until it's missed.
 
 ## Out of scope for phase 1
 

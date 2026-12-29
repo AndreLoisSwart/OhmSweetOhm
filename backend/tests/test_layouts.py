@@ -247,7 +247,6 @@ def test_a_real_layout_from_shorts_to_clean(api, library):
         "rotation": 0,
         "mount": "soldered",
         "on_board": False,
-        "step": None,
     }
     con = sheet["connectors"][0]
     assert con["serves"] == ["bme"] and con["straight"] is True
@@ -743,7 +742,7 @@ def test_perfboard_pads_and_traces(api, library):
     sheet = ok(api.get(f"/api/layouts/{lid}/build-sheet"))
     assert sheet["shopping"][0] == "Perfboard, 24 × 30 holes, 2.54 mm pitch"
     assert [t["kind"] for t in sheet["traces"]] == ["tinned wire", "tinned wire", "solder bridge"]
-    assert sheet["steps"][-2].startswith("Turn the board over and lay the traces")
+    assert sheet["steps"][-2].startswith("Turn the board over and lay the bottom traces")
     assert sheet["steps"][-1].startswith("Check each trace")
     assert "## Traces (copper side)" in sheet["text"]
     assert "T1. A2 → D2, 4 pads, tinned wire (7.6 mm)" in sheet["text"]
@@ -845,55 +844,96 @@ def steps_of(layout, kind: str) -> list:
     return [item["step"] for item in layout[kind]]
 
 
-def test_no_build_order_means_no_steps(api, library):
+def titles(layout) -> list[str]:
+    return [s["title"] for s in layout["build_steps"]]
+
+
+def test_an_empty_board_has_no_steps(api, library):
+    _, layout = ordered_leds(api, library, {"a": 1})
+    assert layout["build_steps"] == []
+
+
+def test_stripboard_is_prepared_first(api, library):
     design, layout = ordered_leds(api, library, {})
-    layout = ok(link(api, layout["id"], (1, 5), (4, 5), side="top"))
-    assert layout["build_steps"] == [] and steps_of(layout, "jumpers") == [None]
-
-
-def test_jumpers_join_the_step_that_needs_them(api, library):
-    design, layout = ordered_leds(api, library, {"a": 1, "b": 2})
     lid = layout["id"]
-    # Each LED across two strips: a on A–B, b on D–E, c on G–H (not ordered).
     place(api, layout, design, a=(1, 2, 90), b=(4, 2, 90), c=(7, 2, 90))
-    # A top jumper joins the anodes (A to D): needed once b is in, at step 2.
-    layout = ok(link(api, lid, (1, 8), (4, 8), side="top"))
-    assert layout["build_steps"] == [1, 2, None]
-    assert steps_of(layout, "jumpers") == [2]
-    # One from D to G joins c's anode: needed only with c, the parts not ordered.
-    layout = ok(link(api, lid, (4, 9), (7, 9), side="top"))
-    assert steps_of(layout, "jumpers") == [2, None]
-    # A second jumper beside the first makes both spare: the last step.
-    layout = ok(link(api, lid, (1, 10), (4, 10), side="top"))
-    assert steps_of(layout, "jumpers") == [None, None, None]
-    # A cut and a bottom link are made first, in step 0.
+    ok(link(api, lid, (1, 8), (4, 8), side="top"))
     ok(api.post(f"/api/layouts/{lid}/cuts", json={"cuts": [{"strip": 2, "hole": 12}]}))
     layout = ok(link(api, lid, (2, 11), (5, 11), insulated=True))
-    assert layout["build_steps"] == [0, 1, 2, None]
-    assert steps_of(layout, "jumpers")[-1] == 0
+    assert titles(layout) == ["Prepare the board", "Top jumpers", "Parts", "Check the copper"]
+    assert layout["build_steps"][0]["items"] == ["1 cut", "1 bottom link"]
+    assert steps_of(layout, "jumpers") == [2, 1]
+    assert steps_of(layout, "parts") == [3, 3, 3]
 
 
-def test_perfboard_traces_and_connectors_get_steps(api, library):
-    design, layout = ordered_leds(api, library, {"a": 1, "b": 2, "c": 3}, board_type="perfboard")
+def test_perfboard_is_soldered_holes_first_then_net_by_net(api, library):
+    design, layout = ordered_leds(
+        api, library, {"a": 1, "b": 2, "c": 3}, board_type="perfboard", double_sided=True
+    )
     lid = layout["id"]
-    layout = place(api, layout, design, a=(1, 2), b=(4, 2), c=None)
+    layout = place(api, layout, design, a=(1, 2), b=(4, 2, 0, "socketed"), c=None)
+    # Two traces side by side for one net: neither is needed alone, both are laid with it.
     ok(trace(api, lid, (1, 2), (4, 2)))
-    layout = ok(trace(api, lid, (1, 3), (4, 3)))
-    assert layout["build_steps"] == [1, 2, 3]
-    assert steps_of(layout, "traces") == [2, 2]
-    # A connector takes the step of the part it carries; an empty one, the last.
-    for strip, pins in ((10, ["c.A", "c.K"]), (14, [None])):
-        res = api.post(
-            f"/api/layouts/{lid}/connectors",
-            json={"pin_count": len(pins), "strip": strip, "hole": 2, "pins": pins},
-        )
-        layout = ok(res)
-    assert steps_of(layout, "connectors") == [3, 3]
-    # A trace from b's anode down to the connector's pin 1 (c.A, at J2) is needed once c
-    # is in.
-    layout = ok(trace(api, lid, (4, 2), (10, 2)))
-    assert steps_of(layout, "traces") == [2, 2, 3]
-    assert layout["stats"]["missing"] == 0
+    ok(trace(api, lid, (1, 3), (4, 3)))
+    ok(trace(api, lid, (1, 1), (4, 1)))
+    ok(trace(api, lid, (1, 1), (1, 2)))
+    ok(trace(api, lid, (4, 1), (4, 2)))
+    ok(trace(api, lid, (20, 1), (20, 4)))
+    ok(link(api, lid, (18, 1), (18, 9), insulated=True))
+    res = api.post(
+        f"/api/layouts/{lid}/connectors",
+        json={"pin_count": 2, "strip": 10, "hole": 2, "pins": ["c.A", "c.K"]},
+    )
+    layout = ok(res)
+    nets = {t["nets"][0]: t["step"] for t in layout["traces"] if t["nets"]}
+    assert len(nets) == 2
+    first, second = sorted(nets, key=nets.get)
+    assert titles(layout) == [
+        "Female headers",
+        "Connectors",
+        "Parts",
+        f"Traces: {first}",
+        f"Traces: {second}",
+        "Traces: other",
+        "Bottom jumpers",
+        "Check the copper",
+        "Plug in and test",
+        "Plug in and test",
+    ]
+    one, other = layout["traces"][0]["step"], layout["traces"][1]["step"]
+    assert {one, other} == {4, 5}
+    assert steps_of(layout, "traces") == [one, other, one, one, one, 6]
+    assert steps_of(layout, "jumpers") == [7] and steps_of(layout, "connectors") == [2]
+    where = {p["ref"]: (p["step"], p["plugged_step"]) for p in layout["parts"]}
+    assert where == {"a": (3, None), "b": (1, 9), "c": (None, 10)}
+    # Design step 1 has nothing to plug in, so it isn't here.
+    plug = [(s["parts"], s["connectors"]) for s in layout["build_steps"][-2:]]
+    assert plug == [(["b"], []), (["c"], ["J1"])]
+
+    sheet = ok(api.get(f"/api/layouts/{lid}/build-sheet"))
+    assert sheet["steps"][-1].endswith("before the next: b; c (J1)")
+    assert [p["ref"] for p in sheet["parts"]] == ["b", "a", "c"]
+    assert [t["net"] for t in sheet["traces"]][-1] is None
+    assert f"{first}, {second}, the others" in sheet["steps"][3]
+
+
+def test_ground_traces_come_first(api, library):
+    design = design_with(
+        api,
+        library,
+        {"nano": "Arduino Nano", "bme": "BME280 breakout (4-pin)"},
+        wires=[("bme.SDA", "nano.A4"), ("bme.VIN", "nano.3V3"), ("bme.GND", "nano.GND")],
+    )
+    layout = new_layout(api, design, board_type="perfboard")
+    lid = layout["id"]
+    layout = place(api, layout, design, nano=(1, 10, 0, "socketed"))
+    at = {p["key"]: (p["strip"], p["hole"]) for p in layout["parts"][0]["pins"]}
+    for key in ("nano.A4", "nano.3V3", "nano.GND"):
+        strip, hole = at[key]
+        ok(trace(api, lid, (strip, hole), (strip, hole + 1)))
+    layout = ok(api.get(f"/api/layouts/{lid}"))
+    kinds = [s["net"] for s in layout["build_steps"] if s["kind"] == "traces"]
+    assert kinds[:2] == ["GND", "3V3"] and len(kinds) == 3
 
 
 def test_a_test_point_for_a_pin_on_the_board_needs_copper(api, library):

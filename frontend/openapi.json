@@ -3685,6 +3685,70 @@
         "title": "BuildSheetOut",
         "description": "What to do at the bench, in order. Cuts and jumpers are numbered as on the\nprinted drawings; cuts run strip by strip as seen from the copper side."
       },
+      "BuildStepOut": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StepKind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "todo": {
+            "type": "string",
+            "title": "Todo"
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "parts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "connectors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Connectors"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "kind",
+          "title",
+          "todo",
+          "items",
+          "parts",
+          "connectors",
+          "net"
+        ],
+        "title": "BuildStepOut",
+        "description": "One step of building the board (layouts/build_order.py)."
+      },
       "CanvasPart": {
         "properties": {
           "id": {
@@ -5615,14 +5679,7 @@
           },
           "build_steps": {
             "items": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "#/components/schemas/BuildStepOut"
             },
             "type": "array",
             "title": "Build Steps"
@@ -5756,6 +5813,28 @@
                 "type": "null"
               }
             ]
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "plugged_step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plugged Step"
           }
         },
         "type": "object",
@@ -8154,17 +8233,6 @@
           "on_board": {
             "type": "boolean",
             "title": "On Board"
-          },
-          "step": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Step"
           }
         },
         "type": "object",
@@ -8174,8 +8242,7 @@
           "at",
           "rotation",
           "mount",
-          "on_board",
-          "step"
+          "on_board"
         ],
         "title": "SheetPartOut"
       },
@@ -8212,6 +8279,17 @@
           "side": {
             "$ref": "#/components/schemas/JumperSide",
             "default": "bottom"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
           }
         },
         "type": "object",
@@ -8311,6 +8389,22 @@
           "present"
         ],
         "title": "StarterPartOut"
+      },
+      "StepKind": {
+        "type": "string",
+        "enum": [
+          "prepare",
+          "top_traces",
+          "top_jumpers",
+          "headers",
+          "connectors",
+          "parts",
+          "traces",
+          "bottom_jumpers",
+          "check",
+          "plug_in"
+        ],
+        "title": "StepKind"
       },
       "SuggestedWire": {
         "properties": {

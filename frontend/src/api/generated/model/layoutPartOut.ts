@@ -22,4 +22,6 @@ export interface LayoutPartOut {
   footprint_sig: string;
   pins: BoardPinOut[];
   body: BodyOut | null;
+  step?: number | null;
+  plugged_step?: number | null;
 }

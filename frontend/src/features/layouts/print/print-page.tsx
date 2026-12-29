@@ -88,6 +88,7 @@ function Traces({ traces, title }: { traces: BuildSheetOut['traces']; title: str
               </span>
               , {t.pads} pads, {t.kind}
               {t.kind === 'tinned wire' ? ` (${t.mm} mm)` : ''}
+              {t.net ? `, ${t.net}` : ''}
             </li>
           ))}
         </ul>
@@ -291,7 +292,6 @@ export function PrintPage() {
               {s.parts.map((p) => (
                 <li key={p.ref}>
                   <Tick />
-                  {p.step != null && <span className="font-semibold">Step {p.step}: </span>}
                   <span className="font-mono font-bold">{p.ref}</span> {p.part}:{' '}
                   {p.on_board
                     ? `pin 1 at ${p.at}, turned ${p.rotation}°, ${p.mount}`

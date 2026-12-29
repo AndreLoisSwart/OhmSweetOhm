@@ -148,26 +148,3 @@ def test_mcp_build_order(mcp, bench):  # noqa: F811
     assert revisions[1]["summary"] == "Set the build order of esp, oled, c1"
     with pytest.raises(ToolError, match="nope"):
         mcp("set_build_order", design_id=did, steps={"nope": 1})
-
-
-def test_build_sheet_lists_parts_in_build_order(api, bench):
-    did = bench["id"]
-    order = [{"ref": "oled", "step": 2}, {"ref": "c1", "step": 2}, {"ref": "esp", "step": 1}]
-    api.put(f"/api/designs/{did}/build-order", json={"steps": order})
-    layout = api.post(f"/api/designs/{did}/layouts", json={"name": "v1"}).json()
-    # Every part off the board (on a cable): enough for the parts list.
-    off = [{"placement_id": p["id"], "on_board": False} for p in bench["placements"]]
-    res = api.put(f"/api/layouts/{layout['id']}/parts", json={"parts": off})
-    assert res.status_code == 200, res.text
-    sheet = api.get(f"/api/layouts/{layout['id']}/build-sheet").json()
-    assert [(p["ref"], p["step"]) for p in sheet["parts"]] == [
-        ("esp", 1),
-        ("c1", 2),
-        ("oled", 2),
-        ("btn", None),
-        ("led", None),
-        ("reg", None),
-    ]
-    assert sheet["steps"][-1].endswith("step by step in build order, testing each step")
-    assert "## Parts (in build order)" in sheet["text"]
-    assert "- [ ] Step 2: c1 (Capacitor): off the board" in sheet["text"]

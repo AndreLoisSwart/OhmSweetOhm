@@ -6,10 +6,13 @@ numbered here, and the printed drawings use the same numbers.
 """
 
 from dataclasses import dataclass, field
+from itertools import groupby
 
 from app.modules.layouts import board as boards
+from app.modules.layouts import build_order
 from app.modules.layouts import checks as layout_checks
 from app.modules.layouts.board import connector_cells, label
+from app.modules.layouts.build_order import BuildStep, StepKind
 from app.modules.layouts.models import BoardType, ConnectorType, JumperSide, Layout, Mount
 from app.modules.parts.models import PinKind
 
@@ -58,6 +61,8 @@ class SheetTrace:
     mm: float
     # bottom, or top (the component side of a double-sided perfboard).
     side: str = "bottom"
+    # The net it carries; null when it carries none, or shorts several.
+    net: str | None = None
 
 
 @dataclass
@@ -68,8 +73,6 @@ class SheetPart:
     rotation: int
     mount: str
     on_board: bool
-    # The design's build step (null: not ordered).
-    step: int | None = None
 
 
 @dataclass
@@ -128,10 +131,38 @@ def _header_rows(lp) -> list[int]:
     return sorted(rows.values(), reverse=True)
 
 
+def _order_of_work(steps: list[BuildStep]) -> list[str]:
+    """The board's build steps, with the traces' nets on one line and the plugging in on
+    another: the lists below have the detail."""
+    out = []
+    for kind, group in groupby(steps, key=lambda s: s.kind):
+        same = list(group)
+        if kind == StepKind.TRACES:
+            nets = ", ".join(s.net or "the others" for s in same)
+            out.append(
+                "Turn the board over and lay the bottom traces, finishing one net before the "
+                f"next: {nets}. Bridge neighbouring pads with solder, and solder tinned wire to "
+                "every pad along longer runs."
+            )
+        elif kind == StepKind.PLUG_IN:
+            plugs = "; ".join(
+                ", ".join(s.parts) + (f" ({', '.join(s.connectors)})" if s.connectors else "")
+                for s in same
+            )
+            out.append(f"Plug in with the power off, testing each step before the next: {plugs}")
+        elif kind == StepKind.PARTS:
+            out.append(f"{same[0].todo} In order: {', '.join(same[0].parts)}")
+        else:
+            out.append(same[0].todo)
+    return out
+
+
 def build(layout: Layout) -> Sheet:
     board = boards.build(layout)
     checked = layout_checks.check(board)
     pitch = layout.pitch_mm
+    order = build_order.derive(layout, board)
+    net_at = {step.number: step.net for step in order.steps}
 
     cuts = sorted(layout.cuts, key=lambda c: (c.strip, -c.hole, c.between))
     sheet_cuts = [
@@ -165,7 +196,9 @@ def build(layout: Layout) -> Sheet:
         )
 
     traces = []
-    for n, t in enumerate(layout.traces, start=1):
+    # Numbered in the order they're laid: net by net.
+    laid = sorted(layout.traces, key=lambda t: (order.traces[t.id], t.id))
+    for n, t in enumerate(laid, start=1):
         pads = len(boards.trace_path(t))
         traces.append(
             SheetTrace(
@@ -177,9 +210,15 @@ def build(layout: Layout) -> Sheet:
                 kind=trace_kind(pads),
                 mm=round((pads - 1) * pitch, 1),
                 side=t.side.value,
+                net=net_at[order.traces[t.id]],
             )
         )
 
+    # In the order they're fitted: soldered parts, modules and headers, then cables.
+    fitted: dict[str, int] = {}
+    for step in order.steps:
+        for ref in step.parts:
+            fitted.setdefault(ref, len(fitted))
     parts = [
         SheetPart(
             ref=lp.placement.ref,
@@ -188,20 +227,16 @@ def build(layout: Layout) -> Sheet:
             rotation=lp.rotation,
             mount=lp.mount.value,
             on_board=lp.on_board,
-            step=lp.placement.build_step,
         )
-        # In the design's build order, unordered parts last.
         for lp in sorted(
             layout.parts,
             key=lambda p: (
-                p.placement.build_step is None,
-                p.placement.build_step or 0,
                 not p.on_board,
+                fitted.get(p.placement.ref, len(fitted)),
                 p.placement.ref,
             ),
         )
     ]
-    ordered = any(p.step is not None for p in parts)
 
     connectors = []
     for c in layout.connectors:
@@ -219,10 +254,10 @@ def build(layout: Layout) -> Sheet:
             ref = p.placement.ref
             if ref not in serves:
                 serves.append(ref)
-            order = [x.id for x in p.placement.part.pins].index(p.pin.id)
-            if ref in last and order < last[ref]:
+            place = [x.id for x in p.placement.part.pins].index(p.pin.id)
+            if ref in last and place < last[ref]:
                 straight = False
-            last[ref] = order
+            last[ref] = place
         connectors.append(
             SheetConnector(
                 ref=c.ref,
@@ -261,43 +296,7 @@ def build(layout: Layout) -> Sheet:
         what = "traces and bottom jumpers" if perfboard else "bottom links"
         shopping.append(f"About {bare / 10:.0f} cm of bare tinned wire for {what}")
 
-    steps = []
-    if sheet_cuts:
-        steps.append(f"Turn the board over and make the {len(sheet_cuts)} cuts (copper side)")
-    if not perfboard and any(j.side == "bottom" for j in jumpers):
-        steps.append("Solder the bottom links on the copper side")
-    if any(t.side == "top" for t in traces):
-        steps.append(
-            "Lay the top traces first (component side), before anything covers their pads: "
-            "bridge neighbouring pads with solder, tinned wire along longer runs"
-        )
-    if any(j.side == "top" for j in jumpers):
-        steps.append("Fit and solder the top jumpers, shortest first")
-    if any(p.on_board and p.mount == "soldered" for p in parts):
-        steps.append("Solder the low parts, then the taller ones")
-    if headers:
-        steps.append("Solder the female headers for the socketed modules")
-    if connectors:
-        steps.append("Solder the connectors, pin 1 where marked")
-    if any(t.side == "bottom" for t in traces):
-        both = any(t.side == "top" for t in traces)
-        steps.append(
-            f"Turn the board over and lay the {'bottom ' if both else ''}traces: bridge "
-            "neighbouring pads with solder, and solder tinned wire to every pad along longer runs"
-        )
-    if perfboard and any(j.side == "bottom" for j in jumpers):
-        steps.append(
-            "Solder the bottom jumpers at their ends only, keeping bare wire off other pads"
-        )
-    check = (
-        "Check each trace for breaks and for stray solder between pads"
-        if perfboard
-        else "Check for solder bridges between strips"
-    )
-    steps.append(
-        f"{check}, then plug in the modules"
-        + (" step by step in build order, testing each step" if ordered else "")
-    )
+    steps = _order_of_work(order.steps)
 
     errors = sum(1 for r in checked.results if r.severity.value == "error")
     warnings = [r.message for r in checked.results if r.severity.value == "error"][:5]
@@ -352,13 +351,13 @@ def as_text(sheet: Sheet) -> str:
             + (f"{t.side}, " if sides != {"bottom"} else "")
             + f"{t.pads} pads, {t.kind}"
             + (f" ({t.mm:g} mm)" if t.kind == "tinned wire" else "")
+            + (f", {t.net}" if t.net else "")
             for t in sheet.traces
         ]
         out.append("")
-    out += ["## Parts (in build order)" if any(p.step for p in sheet.parts) else "## Parts"]
+    out += ["## Parts"]
     out += [
         "- [ ] "
-        + (f"Step {p.step}: " if p.step is not None else "")
         + f"{p.ref} ({p.part}): "
         + (f"pin 1 at {p.at}, turned {p.rotation}°, {p.mount}" if p.on_board else "off the board")
         for p in sheet.parts

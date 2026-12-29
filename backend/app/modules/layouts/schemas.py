@@ -15,6 +15,7 @@ from app.modules.checks.schemas import CheckSummary, Severity
 from app.modules.designs.models import WireColor
 from app.modules.designs.nets import NetRole
 from app.modules.designs.schemas import PinRef, Rotation
+from app.modules.layouts.build_order import StepKind
 from app.modules.layouts.models import BoardType, ConnectorType, JumperSide, Mount
 from app.modules.parts.models import Author
 
@@ -279,6 +280,30 @@ class LayoutPartOut(BaseModel):
     footprint_sig: str
     pins: list[BoardPinOut]
     body: BodyOut | None
+    # Its build steps (LayoutDetail.build_steps): where it's soldered (a socketed part's
+    # headers), and where it's plugged in (a socketed part, or an off-board one with a
+    # connector). Null when it has no such step.
+    step: int | None = None
+    plugged_step: int | None = None
+
+
+class BuildStepOut(BaseModel):
+    """One step of building the board (layouts/build_order.py)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    number: int
+    kind: StepKind
+    title: str
+    # What to do, in a sentence or two.
+    todo: str
+    # Its cuts, jumpers or traces, counted ("3 cuts").
+    items: list[str]
+    # The parts and connectors to fit or plug in, by ref.
+    parts: list[str]
+    connectors: list[str]
+    # The net a traces step lays; null when its traces carry none, or several.
+    net: str | None
 
 
 class UnplacedOut(BaseModel):
@@ -316,8 +341,7 @@ class JumperOut(BaseModel):
     length: float
     # The holes it joins: its ends, and every hole a bare stripboard link lies across.
     touches: list[str]
-    # Its step in the build order (layouts/build_order.py): 0 to prepare the board, a
-    # design step, or null (the parts not ordered, or no build order at all).
+    # The build step it's soldered in (LayoutDetail.build_steps).
     step: int | None = None
 
 
@@ -334,7 +358,7 @@ class TraceOut(BaseModel):
     pads: int
     # Those pads, end to end.
     touches: list[str]
-    # Its step in the build order, as for jumpers.
+    # The build step it's laid in.
     step: int | None = None
     # The design nets it carries, and whether it joins pins the design keeps apart.
     nets: list[str]
@@ -376,7 +400,7 @@ class ConnectorOut(BaseModel):
     at: str | None
     rotation: int
     pins: list[ConnectorPinOut]
-    # Its step in the build order: the earliest of the parts it carries.
+    # The build step it's soldered in; null while it isn't on the board.
     step: int | None = None
     color: WireColor | None = None
     # Its housing on the board, and room to leave free in front of it for the wires (a
@@ -471,10 +495,9 @@ class LayoutDetail(LayoutSummary):
     # Pins (`ref.PIN`) joined inside their part, each group with two or more on the board
     # or a connector: a part's grounds, pins sharing a tie.
     joins: list[list[str]]
-    # The board's build steps in order (layouts/build_order.py): 0 to prepare the board
-    # when there's anything to prepare, the design's step numbers, then null for parts
-    # not ordered. Empty when the design has no build order.
-    build_steps: list[int | None]
+    # The order to solder and plug things in, numbered from 1 (layouts/build_order.py).
+    # Empty while nothing is on the board.
+    build_steps: list[BuildStepOut]
     links: list[LinkOut]
     checks: list[LayoutCheck]
 
@@ -526,6 +549,8 @@ class SheetTraceOut(BaseModel):
     mm: float
     # Bottom, or top (the component side of a double-sided perfboard).
     side: JumperSide = JumperSide.BOTTOM
+    # The net it carries; null when it carries none, or shorts several.
+    net: str | None = None
 
 
 class SheetPartOut(BaseModel):
@@ -537,8 +562,6 @@ class SheetPartOut(BaseModel):
     rotation: int
     mount: str
     on_board: bool
-    # The design's build step (null: not ordered); parts come in build order.
-    step: int | None
 
 
 class SheetConnectorOut(BaseModel):

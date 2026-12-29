@@ -106,7 +106,9 @@ designs carry Shelf-help ids (shelf_item_id, shelf_project_id).
   proposed wires (with any warnings), then connect the ones they agree to.
 - Build order (build_step) numbers the parts in the order to build and wire them; parts
   sharing a number are one step. To order a design, start from suggest_build_order,
-  agree it with the user, then set_build_order.
+  agree it with the user, then set_build_order. It's the order for testing: a protoboard
+  is soldered in its own order (get_layout build_steps, worked out from the layout), and
+  the design's order says only what to plug in when.
 - To simulate a design, use get_wokwi_export: save diagram.json and wokwi.toml next to
   platformio.ini. A part with no wokwi_type is left out; if Wokwi has that part, set
   wokwi_type (and wokwi_name on pins Wokwi names differently) with update_part.

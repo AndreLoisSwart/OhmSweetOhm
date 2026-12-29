@@ -15,4 +15,5 @@ export interface SheetTraceOut {
   kind: string;
   mm: number;
   side?: JumperSide;
+  net?: string | null;
 }
