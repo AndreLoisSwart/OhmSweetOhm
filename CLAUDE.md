@@ -29,6 +29,7 @@ Go straight to these instead of searching. Backend modules are in `backend/app/m
 | Firmware, Wokwi | `firmware/` (`pinmap.py`, `bringup.py`, `platformio.py`, `wokwi.py`) | `designs/pin-map-dialog.tsx`, `designs/firmware-files*.tsx` |
 | MCP tools | `mcp/server.py` (designs and parts), `mcp/layout_tools.py` | `settings/mcp-setting.tsx` |
 | Tags, attachments | `tags/`, `attachments/` | `tags/`, `attachments/` |
+| Standalone start (no Home Assistant) | `launcher.py` in `backend/app/`; `ohm.bat`, `ohm.command`, `ohm.sh` at the repo root run it | — |
 | Access, config, DB, serving the frontend | `backend/app/core/` (`access.py`, `app_info.py`, `config.py`, `frontend.py`) | `frontend/src/lib/` (`base-path.ts`, `connection.ts`) |
 
 Tests sit next to the code in the frontend (`*.test.ts`) and in `backend/tests/test_<feature>.py`. `.ignore` keeps generated files (`openapi.json`, `src/api/generated/`) and lock files out of searches; read them by path.
@@ -67,6 +68,7 @@ Python is managed with `uv`, the frontend with `npm`. Local image builds use Pod
 | Regenerate the API client after any API change | `cd frontend && npm run gen:api` |
 | Build frontend (served by the backend from `frontend/dist`) | `cd frontend && npm run build` |
 | Test behind a fake Ingress prefix (needs a built frontend and the backend on 8097) | `cd backend && uv run python scripts/ingress_proxy.py`, then open `http://127.0.0.1:8096/api/hassio_ingress/dev-token/` |
+| Run the standalone version (needs a built frontend; its data is in `~/.local/share/OhmSweetOhm`, not `.data/`) | `./ohm.sh` |
 | Build the add-on image | `podman build -t ohm-sweet-ohm .` |
 | Run the add-on image (open via `127.0.0.1`, not `localhost`: rootless Podman resets IPv6 connections). Without the `-e`, the port behaves as on HAOS: only `/mcp`, with the token | `podman run --rm -p 8097:8097 -v ./.data:/data -e OHM_TRUSTED_CLIENTS='["0.0.0.0/0"]' ohm-sweet-ohm` |
 

@@ -84,10 +84,12 @@ Tested: Claude Code connects with the command shown, and a plain client built on
 
 **Done when:** Claude Code and one non-Claude client connect with the instructions shown and change a design.
 
-### 5. Launcher
+### 5. Launcher (built 2026-12-29)
 - `backend/app/launcher.py`, run through `uv run --frozen --no-dev`: sets the environment, creates the data folder, migrates, serves on `127.0.0.1`, and opens the browser once the app answers.
 - **Already running:** same version, open the browser and exit; another version, ask the user to close it first.
 - **Port taken by another program:** say so and explain `--port`.
+- **Same data folder on another port:** refused, by a lock file (`in-use.lock`) the system releases when the app stops.
+- `--no-browser` starts it without opening the browser. `OHM_DATA_DIR` must be a full path.
 - Wrappers `ohm.bat`, `ohm.command` and `ohm.sh`: find `uv` (also in its default install folder when it isn't on the PATH), explain how to install it if missing, and keep the window open on an error.
 
 **Done when:** CI starts the launcher on all three systems, gets a page and stops it; second start and taken port are tested.
