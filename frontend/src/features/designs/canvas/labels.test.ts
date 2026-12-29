@@ -20,7 +20,11 @@ describe('placeLabels', () => {
         ],
       ],
     ])
-    expect(placeLabels(routes, [{ id: 'w', text: 'SDA' }], []).get('w')).toEqual({ x: 200, y: 100 })
+    expect(placeLabels(routes, [{ id: 'w', text: 'SDA' }], []).get('w')).toEqual({
+      x: 200,
+      y: 100,
+      crowded: false,
+    })
   })
 
   it('slides labels on neighbouring wires apart', () => {
@@ -96,5 +100,63 @@ describe('placeLabels', () => {
 
   it('leaves out wires with no route', () => {
     expect(placeLabels(new Map(), [{ id: 'w', text: 'x' }], []).size).toBe(0)
+  })
+
+  it('slides along its wire to leave a crossing wire and its own bend in view', () => {
+    const routes = new Map([
+      [
+        'w',
+        [
+          { x: 0, y: 100 },
+          { x: 400, y: 100 },
+          { x: 400, y: 200 },
+        ],
+      ],
+      [
+        'x',
+        [
+          { x: 250, y: 0 },
+          { x: 250, y: 300 },
+        ],
+      ],
+    ])
+    const at = box(placeLabels(routes, [{ id: 'w', text: 'Backlight' }], []).get('w')!, 'Backlight')
+    expect(at.y).toBeLessThan(100)
+    expect(at.x > 250 || at.x + at.width < 250).toBe(true)
+    expect(at.x + at.width).toBeLessThanOrEqual(400)
+  })
+
+  it('marks a label with nowhere clear to go, and gives its place to others', () => {
+    // Two cards 60 px apart: a short wire between them, crossed by a long one.
+    const routes = new Map([
+      [
+        'short',
+        [
+          { x: 100, y: 50 },
+          { x: 160, y: 50 },
+        ],
+      ],
+      [
+        'long',
+        [
+          { x: 130, y: -200 },
+          { x: 130, y: 300 },
+        ],
+      ],
+    ])
+    const cards: Rect[] = [
+      { x: 0, y: 0, width: 100, height: 100 },
+      { x: 160, y: 0, width: 100, height: 100 },
+    ]
+    const placed = placeLabels(
+      routes,
+      [
+        { id: 'short', text: 'Speaker - (NOT ground)' },
+        { id: 'long', text: 'SDA' },
+      ],
+      cards,
+    )
+    expect(placed.get('short')!.crowded).toBe(true)
+    expect(placed.get('long')!.crowded).toBe(false)
   })
 })

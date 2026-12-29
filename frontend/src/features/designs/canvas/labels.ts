@@ -1,11 +1,17 @@
 // Wire label placement: each label sits on its own wire, where it overlaps no other
-// label and no card, preferring the wire's own stretch (not a trunk it shares) and the
+// label and no card and hides no other wire and no bend, preferring the wire's own stretch (not a trunk it shares) and the
 // middle of that. Pure, so it can be tested.
 import type { Point, Rect } from './routing'
 
 export interface LabelToPlace {
   id: string
   text: string
+}
+
+export interface LabelSpot extends Point {
+  /** No clear place on its wire: there it covers another wire, a corner, a card or a
+   * label, so it's shown only while its wire is hovered or selected. */
+  crowded: boolean
 }
 
 /** A label's size at 1×: 10 px monospace (6 px a character) with padding and border. */
@@ -21,6 +27,8 @@ const END_CLEARANCE = 24
 /** Candidate spacing along a wire. */
 const STEP = 5
 const OVERLAP_COST = 50 // per px² of overlap with another label or a card
+const COVER_COST = 300 // per other wire the label hides a stretch of
+const BEND_COST = 500 // per corner it hides, its own wire's too
 const SHARED_COST = 400 // on a stretch another wire runs along too
 const OFF_MIDDLE_COST = 1 // per px from the middle of the wire's own stretch
 
@@ -96,6 +104,30 @@ const overlap = (a: Rect, b: Rect) =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
   Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
 
+interface Segment {
+  id: string
+  x0: number
+  x1: number
+  y0: number
+  y1: number
+  /** Where it turns into the next segment; null at a pin. */
+  corner: Point | null
+}
+
+/** What a label there would hide: other wires, and corners of any wire. */
+function hiddenCost(box: Rect, id: string, segments: Segment[]): number {
+  const [x1, y1] = [box.x + box.width, box.y + box.height]
+  const wires = new Set<string>()
+  const corners = new Set<string>()
+  for (const s of segments) {
+    if (s.x1 <= box.x || s.x0 >= x1 || s.y1 <= box.y || s.y0 >= y1) continue
+    if (s.id !== id) wires.add(s.id)
+    const c = s.corner
+    if (c && c.x > box.x && c.x < x1 && c.y > box.y && c.y < y1) corners.add(`${c.x},${c.y}`)
+  }
+  return wires.size * COVER_COST + corners.size * BEND_COST
+}
+
 /**
  * Where to centre each label, by wire id. `routes` are every wire's routed points (so
  * shared stretches are known); a label whose wire has no route is left out, and the
@@ -105,46 +137,75 @@ export function placeLabels(
   routes: Map<string, Point[]>,
   labels: LabelToPlace[],
   cards: Rect[],
-): Map<string, Point> {
+): Map<string, LabelSpot> {
   const uses = new Map<string, number>()
   for (const points of routes.values())
     for (const key of new Set(stepKeys(points))) uses.set(key, (uses.get(key) ?? 0) + 1)
 
-  const todo = labels
-    .filter((l) => routes.get(l.id)?.length)
-    .map((l) => ({ ...l, options: candidates(routes.get(l.id)!, uses) }))
-    .filter((l) => l.options.length)
-  // Fewest places to go first; then by id, so the result is stable.
-  todo.sort((a, b) => a.options.length - b.options.length || a.id.localeCompare(b.id))
+  const segments: Segment[] = [...routes].flatMap(([id, points]) =>
+    points.slice(1).map((q, i) => {
+      const p = points[i]
+      return {
+        id,
+        x0: Math.min(p.x, q.x),
+        x1: Math.max(p.x, q.x),
+        y0: Math.min(p.y, q.y),
+        y1: Math.max(p.y, q.y),
+        corner: i < points.length - 2 ? q : null,
+      }
+    }),
+  )
 
-  const placed: Rect[] = []
-  const out = new Map<string, Point>()
-  for (const { id, text, options } of todo) {
+  const todo = labels.flatMap(({ id, text }) => {
+    const route = routes.get(id)
+    const spots = route?.length ? candidates(route, uses) : []
+    if (!spots.length) return []
     const { width, height } = labelSize(text)
-    const own = options.filter((o) => !o.shared)
-    const span = own.length ? own : options
+    const own = spots.filter((o) => !o.shared)
+    const span = own.length ? own : spots
     const middle = (span[0].at + span.at(-1)!.at) / 2
-    let best = options[0]
-    let bestCost = Infinity
-    for (const o of options) {
+    let clear = 0
+    const options = spots.map((o) => {
       const box = {
         x: o.x - width / 2 - GAP,
         y: o.y - height / 2 - GAP,
         width: width + 2 * GAP,
         height: height + 2 * GAP,
       }
-      let cost = Math.abs(o.at - middle) * OFF_MIDDLE_COST + (o.shared ? SHARED_COST : 0)
-      for (const r of placed) cost += overlap(box, r) * OVERLAP_COST
-      for (const c of cards) cost += overlap(box, c) * OVERLAP_COST
+      const drawn = { x: o.x - width / 2, y: o.y - height / 2, width, height }
+      const hides = hiddenCost(drawn, id, segments)
+      let inTheWay = (o.shared ? SHARED_COST : 0) + hides
+      for (const c of cards) inTheWay += overlap(box, c) * OVERLAP_COST
+      if (!inTheWay) clear++
+      return {
+        at: { x: o.x, y: o.y },
+        box,
+        drawn,
+        crowded: hides > 0 || cards.some((c) => overlap(drawn, c) > 0),
+        cost: inTheWay + Math.abs(o.at - middle) * OFF_MIDDLE_COST,
+      }
+    })
+    return [{ id, options, clear }]
+  })
+  // Fewest good places to go first; then by id, so the result is stable.
+  todo.sort(
+    (a, b) => a.clear - b.clear || a.options.length - b.options.length || a.id.localeCompare(b.id),
+  )
+
+  const placed: Rect[] = []
+  const out = new Map<string, LabelSpot>()
+  for (const { id, options } of todo) {
+    let best = options[0]
+    let bestCost = Infinity
+    for (const o of options) {
+      let cost = o.cost
+      for (const r of placed) cost += overlap(o.box, r) * OVERLAP_COST
       if (cost < bestCost) [best, bestCost] = [o, cost]
     }
-    placed.push({
-      x: best.x - width / 2 - GAP,
-      y: best.y - height / 2 - GAP,
-      width: width + 2 * GAP,
-      height: height + 2 * GAP,
-    })
-    out.set(id, { x: best.x, y: best.y })
+    const crowded = best.crowded || placed.some((r) => overlap(best.drawn, r) > 0)
+    // A hidden label takes no room from the ones that show.
+    if (!crowded) placed.push(best.box)
+    out.set(id, { ...best.at, crowded })
   }
   return out
 }

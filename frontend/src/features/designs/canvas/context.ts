@@ -1,5 +1,6 @@
 import { createContext } from 'react'
 import type { Grab } from './grab'
+import type { LabelSpot } from './labels'
 import type { Point } from './routing'
 
 /** Pin hover and tap, handled by the canvas (it knows the nets). Stable for its life. */
@@ -12,7 +13,7 @@ export const PinEventsContext = createContext<{
  * zones (grab.ts), by edge id. */
 export const RoutesContext = createContext<{
   routes: Map<string, Point[]>
-  labels: Map<string, Point>
+  labels: Map<string, LabelSpot>
   grabs: Map<string, Grab>
 }>({ routes: new Map(), labels: new Map(), grabs: new Map() })
 

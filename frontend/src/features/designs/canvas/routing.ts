@@ -56,6 +56,8 @@ const PARALLEL_COST = 8
 /** Running one track beside another wire: keeps parallel wires 20 px apart where there's room. */
 const NEIGHBOUR_COST = 3
 const CROSS_COST = 1
+/** A step close by a card or over another pin's stub, taken only when there's no other way. */
+const TIGHT_COST = 20
 /** A step along a track the wire's own net already uses: cheaper than a fresh one, so a
  * rail's wires join up even at the price of a short detour. */
 const SHARED_STEP = 0.5
@@ -204,7 +206,9 @@ export function route(cards: Rect[], wires: WireToRoute[]): Routing {
 
   // Walls: inside a card or within a stub's length of it, so wires keep clear of labels
   // and don't run along the pins. Points exactly STUB away are free: that's where stubs end.
+  // Solid is the cards themselves: a wire hemmed in by the rest may squeeze by, never through.
   const wall = new Uint8Array(cols * rows)
+  const solid = new Uint8Array(cols * rows)
   for (const c of cards) {
     const x0 = Math.ceil((c.x - STUB + 1 - minX) / GRID)
     const x1 = Math.floor((c.x + c.width + STUB - 1 - minX) / GRID)
@@ -212,6 +216,9 @@ export function route(cards: Rect[], wires: WireToRoute[]): Routing {
     const y1 = Math.floor((c.y + c.height + STUB - 1 - minY) / GRID)
     for (let y = Math.max(y0, 0); y <= Math.min(y1, rows - 1); y++)
       for (let x = Math.max(x0, 0); x <= Math.min(x1, cols - 1); x++) wall[y * cols + x] = 1
+    for (let y = Math.ceil((c.y - minY) / GRID); y <= (c.y + c.height - minY) / GRID; y++)
+      for (let x = Math.ceil((c.x - minX) / GRID); x <= (c.x + c.width - minX) / GRID; x++)
+        solid[y * cols + x] = 1
   }
   // Every pin's stub end is a wall for other wires, so no wire seems to touch a pin it
   // passes. A search opens its own start; its goals may always be entered.
@@ -236,9 +243,22 @@ export function route(cards: Rect[], wires: WireToRoute[]): Routing {
   /**
    * The cheapest path of cells from `start` (leaving in `firstDir`) to any cell `isGoal`
    * accepts, or null. `h` is a lower bound on the steps left; `arrive` adds the cost of
-   * entering a goal in a direction.
+   * entering a goal in a direction. With no way that keeps clear of cards and pins (two
+   * cards close together), the best way through the gap.
    */
-  function search(
+  function search(...args: SearchArgs): number[] | null {
+    return searchBy(false, ...args) ?? searchBy(true, ...args)
+  }
+
+  type SearchArgs = [
+    start: number,
+    firstDir: number,
+    isGoal: (c: number) => boolean,
+    h: (c: number) => number,
+    arrive: (c: number, d: number) => number,
+  ]
+  function searchBy(
+    tight: boolean,
     start: number,
     firstDir: number,
     isGoal: (c: number) => boolean,
@@ -273,7 +293,7 @@ export function route(cards: Rect[], wires: WireToRoute[]): Routing {
         if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue
         const n = ny * cols + nx
         const goal = isGoal(n)
-        if (wall[n] && !goal) continue
+        if (wall[n] && !goal && (!tight || solid[n])) continue
         const horizontal = d === 0 || d === 2
         const used = horizontal ? usedH : usedV
         const same = horizontal ? sameH : sameV
@@ -287,6 +307,7 @@ export function route(cards: Rect[], wires: WireToRoute[]): Routing {
           NEIGHBOUR_COST
         step += (horizontal ? usedV[n] - sameV[n] : usedH[n] - sameH[n]) * CROSS_COST
         if (goal) step += arrive(n, d)
+        else if (wall[n]) step += TIGHT_COST
         const next = n * 4 + d
         const total = here + step
         if (total < cost[next]) {
@@ -488,19 +509,75 @@ function treePath(tree: Map<number, Set<number>>, from: number, to: number): num
  * taken as stale. Its handle ends sit up to half a dot (5 px) off the pin's centre. */
 export const ROUTE_TOLERANCE = 8
 
+const shifted = (points: Point[], by: Point) =>
+  points.map((p) => ({ x: p.x + by.x, y: p.y + by.y }))
+
 /**
  * The route to draw for a wire whose ends React Flow puts at `source` and `target`, or
  * null when the route no longer meets them (a card is being dragged and isn't saved yet).
+ * `moved` is how far the source's card is from where it was saved: when both ends went
+ * that way together (two pins of one part, or parts moving together) the route goes along.
  *
  * The route is drawn exactly as computed: its ends come from the same card layout that
  * places the pin dots, so they are the pins' centres. React Flow's measured handle
  * positions only decide whether the route is stale; joining the route to them instead
  * drew a slanted last stretch whenever a measurement came out a few pixels off.
  */
-export function routeFor(route: Point[] | undefined, source: Point, target: Point): Point[] | null {
+export function routeFor(
+  route: Point[] | undefined,
+  source: Point,
+  target: Point,
+  moved: Point = { x: 0, y: 0 },
+): Point[] | null {
   if (!route || route.length < 2) return null
   const near = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) <= ROUTE_TOLERANCE
-  return near(route[0], source) && near(route.at(-1)!, target) ? route : null
+  const meets = (r: Point[]) => near(r[0], source) && near(r.at(-1)!, target)
+  if (meets(route)) return route
+  if (!moved.x && !moved.y) return null
+  const along = shifted(route, moved)
+  return meets(along) ? along : null
+}
+
+/** Which ways a route leaves a point on it: any of l, r, u, d. */
+function waysAt(route: Point[], at: Point): string[] {
+  return route.slice(1).flatMap((q, i) => {
+    const p = route[i]
+    const [x0, x1] = [Math.min(p.x, q.x), Math.max(p.x, q.x)]
+    const [y0, y1] = [Math.min(p.y, q.y), Math.max(p.y, q.y)]
+    if (at.x < x0 || at.x > x1 || at.y < y0 || at.y > y1) return []
+    return [at.x > x0 && 'l', at.x < x1 && 'r', at.y > y0 && 'u', at.y < y1 && 'd'].filter(
+      (way) => way !== false,
+    )
+  })
+}
+
+/**
+ * The junctions while cards are being dragged: a dot stays, or goes along, only where the
+ * wires that still have their route branch there. `movedBy` is how far a wire has moved
+ * with its cards, or null when its ends have parted and it has lost its route.
+ */
+export function liveJunctions(
+  junctions: Junction[],
+  routes: Map<string, Point[]>,
+  wires: { id: string; net?: string }[],
+  movedBy: (id: string) => Point | null,
+): Junction[] {
+  const moves = wires.map((w) => ({ ...w, by: movedBy(w.id) }))
+  if (moves.every((w) => w.by && !w.by.x && !w.by.y)) return junctions
+  return junctions.flatMap((j) => {
+    const groups = new Map<string, { by: Point; ways: Set<string> }>()
+    for (const { id, net, by } of moves) {
+      const route = routes.get(id)
+      if (!by || !route || net !== j.net) continue
+      const key = `${by.x},${by.y}`
+      const group = groups.get(key) ?? { by, ways: new Set<string>() }
+      for (const way of waysAt(route, j)) group.ways.add(way)
+      groups.set(key, group)
+    }
+    return [...groups.values()]
+      .filter((g) => g.ways.size >= 3)
+      .map((g) => ({ ...j, x: j.x + g.by.x, y: j.y + g.by.y }))
+  })
 }
 
 /** An SVG path through the points, with rounded corners. */

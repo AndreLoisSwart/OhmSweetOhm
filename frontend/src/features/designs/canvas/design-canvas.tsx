@@ -59,7 +59,7 @@ import {
 import { PartNode } from './part-node'
 import { placeLabels } from './labels'
 import { useColorMode } from '@/lib/theme'
-import { route } from './routing'
+import { liveJunctions, route } from './routing'
 import { WireEdge } from './wire-edge'
 
 const nodeTypes = { part: PartNode }
@@ -133,10 +133,10 @@ export function DesignCanvas({
     [store],
   )
 
-  // Routes from the saved positions. A card being dragged isn't saved yet, so its wires
-  // fall back to plain paths until it is dropped and saved.
+  // Routes from the saved positions. A card being dragged isn't saved yet, so its wires to
+  // parts that stay put fall back to plain paths until it is dropped and saved.
   // Labels are placed after routing, all together, so they keep clear of each other.
-  const { routing, junctions } = useMemo(() => {
+  const { routing, junctions, wires } = useMemo(() => {
     const { cards, wires } = routeInput(design)
     const { routes, junctions } = route(cards, wires)
     const labels = placeLabels(
@@ -148,7 +148,7 @@ export function DesignCanvas({
       routes,
       design.wires.map((w) => ({ id: String(w.id), a: w.a, b: w.b })),
     )
-    return { routing: { routes, labels, grabs }, junctions }
+    return { routing: { routes, labels, grabs }, junctions, wires }
   }, [design])
 
   // Focus (focus.ts): the chosen parts and their wires; everything else greyed or faded.
@@ -176,6 +176,24 @@ export function DesignCanvas({
     () => tethers(design, new Map(nodes.map((n) => [Number(n.id), n.position]))),
     [design, nodes],
   )
+
+  // While parts are dragged, a dot stays only where wires still meet.
+  const dots = useMemo(() => {
+    const at = new Map(nodes.map((n) => [Number(n.id), n.position]))
+    const shift = new Map(
+      design.placements.map((p) => {
+        const now = at.get(p.id) ?? p
+        return [p.id, { x: now.x - p.x, y: now.y - p.y }]
+      }),
+    )
+    const moves = new Map(
+      design.wires.map((w) => {
+        const [a, b] = [shift.get(w.a_placement_id)!, shift.get(w.b_placement_id)!]
+        return [String(w.id), a.x === b.x && a.y === b.y ? a : null]
+      }),
+    )
+    return liveJunctions(junctions, routing.routes, wires, (id) => moves.get(id) ?? null)
+  }, [design, nodes, junctions, routing, wires])
 
   // Junction dots take their net's colour (its first wire's) and focus level.
   const junctionStyle = useMemo(() => {
@@ -451,7 +469,7 @@ export function DesignCanvas({
                     </g>
                   ))}
                 </svg>
-                {junctions.map((j) => (
+                {dots.map((j) => (
                   <div
                     key={`${j.x},${j.y},${j.net}`}
                     className={cn(

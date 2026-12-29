@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  liveJunctions,
   midpoint,
   type Point,
   type Rect,
@@ -122,6 +123,78 @@ describe('routeFor', () => {
     // The card at the far end is being dragged and isn't saved yet.
     expect(routeFor(route, { x: 200, y: 110 }, { x: 420, y: 230 })).toBeNull()
     expect(routeFor(undefined, { x: 0, y: 0 }, { x: 0, y: 0 })).toBeNull()
+  })
+
+  it('goes along when both ends are dragged together', () => {
+    // Two pins of one part, or parts kept close: the measured ends still a few pixels off.
+    const along = routeFor(route, { x: 235, y: 90 }, { x: 425, y: 190 }, { x: 30, y: -20 })
+    expect(along).toEqual(route.map((p) => ({ x: p.x + 30, y: p.y - 20 })))
+    // Only the source's card moved.
+    expect(routeFor(route, { x: 230, y: 90 }, { x: 400, y: 210 }, { x: 30, y: -20 })).toBeNull()
+  })
+
+  it("keeps a new route while the card's own record is still the old one", () => {
+    expect(routeFor(route, { x: 200, y: 110 }, { x: 400, y: 210 }, { x: 30, y: -20 })).toBe(route)
+  })
+})
+
+describe('liveJunctions', () => {
+  // Two wires sharing a trunk from the left, parting at 100,0.
+  const routes = new Map([
+    [
+      'a',
+      [
+        { x: 0, y: 0 },
+        { x: 200, y: 0 },
+      ],
+    ],
+    [
+      'b',
+      [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+        { x: 100, y: 100 },
+      ],
+    ],
+  ])
+  const wires = [
+    { id: 'a', net: 'GND' },
+    { id: 'b', net: 'GND' },
+  ]
+  const dot = { x: 100, y: 0, net: 'GND' }
+
+  it('leaves the dots alone when nothing is dragged', () => {
+    expect(liveJunctions([dot], routes, wires, () => ({ x: 0, y: 0 }))).toEqual([dot])
+  })
+
+  it('drops a dot when a wire that met there has lost its route', () => {
+    const movedBy = (id: string) => (id === 'b' ? null : { x: 0, y: 0 })
+    expect(liveJunctions([dot], routes, wires, movedBy)).toEqual([])
+  })
+
+  it('takes a dot along when its wires all move together', () => {
+    expect(liveJunctions([dot], routes, wires, () => ({ x: 20, y: 10 }))).toEqual([
+      { x: 120, y: 10, net: 'GND' },
+    ])
+  })
+})
+
+describe('parts close together', () => {
+  it('squeezes a hemmed-in wire through the gap, never through a card', () => {
+    // Two cards 40 px apart, and pins above and below the one in the middle.
+    const left: Rect = { x: 0, y: 0, width: 100, height: 200 }
+    const right: Rect = { x: 140, y: 0, width: 100, height: 200 }
+    const far: Rect = { x: 400, y: 0, width: 100, height: 200 }
+    const wire = (id: string, y: number): WireToRoute => ({
+      id,
+      a: { x: 100, y, side: 'right' },
+      b: { x: 400, y, side: 'left' },
+    })
+    const routes = routeWires([left, right, far], [wire('p', 80), wire('q', 100), wire('r', 120)])
+    expect(routes.size).toBe(3)
+    for (const points of routes.values())
+      for (const [p, q] of segments(points))
+        for (const card of [left, right, far]) expect(crosses(p, q, card)).toBe(false)
   })
 })
 
