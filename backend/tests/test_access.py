@@ -79,8 +79,10 @@ def test_token_is_kept_and_private():
     first = token.get_token()
     assert len(first) >= 40
     assert token.get_token() == first
-    mode = stat.S_IMODE(os.stat(settings.data_dir / token.TOKEN_FILE).st_mode)
-    assert mode == 0o600
+    # Windows has no such modes; there the user's own data folder keeps others out.
+    if os.name != "nt":
+        mode = stat.S_IMODE(os.stat(settings.data_dir / token.TOKEN_FILE).st_mode)
+        assert mode == 0o600
 
 
 def test_token_endpoints_are_ingress_only(api, lan):

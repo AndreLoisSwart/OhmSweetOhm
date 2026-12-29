@@ -1,0 +1,4 @@
+# LF everywhere, on Windows too: Prettier and Ruff check for it.
+* text=auto eol=lf
+# Windows' cmd needs CRLF.
+*.bat text eol=crlf

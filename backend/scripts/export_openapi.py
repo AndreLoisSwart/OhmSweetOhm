@@ -11,4 +11,4 @@ from app.main import create_app
 
 if __name__ == "__main__":
     spec = create_app().openapi()
-    Path(sys.argv[1]).write_text(json.dumps(spec, indent=2) + "\n")
+    Path(sys.argv[1]).write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")

@@ -23,7 +23,7 @@ def _write(token: str) -> None:
     temp = _path().with_suffix(".tmp")
     # Readable by the app only; swapped in whole so a reader never sees half a token.
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as file:
+    with os.fdopen(fd, "w", encoding="utf-8") as file:
         file.write(token)
     os.replace(temp, _path())
 
@@ -31,7 +31,7 @@ def _write(token: str) -> None:
 def get_token() -> str:
     """The current token, created the first time it's needed."""
     try:
-        token = _path().read_text().strip()
+        token = _path().read_text(encoding="utf-8").strip()
     except FileNotFoundError:
         token = ""
     if not token:

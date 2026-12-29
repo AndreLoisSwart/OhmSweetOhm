@@ -8,6 +8,7 @@ router basename and API calls).
 """
 
 import json
+import mimetypes
 import re
 from pathlib import Path
 
@@ -16,6 +17,11 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 INGRESS_HEADER = "X-Ingress-Path"
+# Windows takes file types from the registry, where another program may have set .js to
+# text/plain. Browsers refuse to run the app's scripts then.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
+mimetypes.add_type("image/svg+xml", ".svg")
 _SAFE_PATH = re.compile(r"(/[A-Za-z0-9_.~-]+)*")
 
 
@@ -34,7 +40,7 @@ def mount_frontend(app: FastAPI, dist: Path) -> None:
     index = dist / "index.html"
     if not index.is_file():
         return
-    template = index.read_text()
+    template = index.read_text(encoding="utf-8")
     dist = dist.resolve()
     app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 

@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from app.core import config
 from app.main import create_app
 
-INDEX = "<!doctype html><html><head><title>t</title></head><body></body></html>"
+INDEX = "<!doctype html><html><head><title>Ω</title></head><body></body></html>"
 PREFIX = "/api/hassio_ingress/abc123"
 # As if through Ingress (see core/access.py).
 TRUSTED = ("127.0.0.1", 50000)
@@ -15,7 +15,7 @@ def client(tmp_path, monkeypatch):
     (tmp_path / "assets").mkdir()
     (tmp_path / "assets" / "app.js").write_text("console.log(1)")
     (tmp_path / "favicon.svg").write_text("<svg/>")
-    (tmp_path / "index.html").write_text(INDEX)
+    (tmp_path / "index.html").write_text(INDEX, encoding="utf-8")
     monkeypatch.setattr(config.settings, "frontend_dist", tmp_path)
     return TestClient(create_app(), client=TRUSTED)
 
@@ -31,7 +31,9 @@ def test_unknown_api_path_is_404_not_index(client):
 
 
 def test_assets_and_public_files(client):
-    assert client.get("/assets/app.js").text == "console.log(1)"
+    script = client.get("/assets/app.js")
+    assert script.text == "console.log(1)"
+    assert script.headers["content-type"].startswith("text/javascript")
     assert client.get("/favicon.svg").text == "<svg/>"
 
 
@@ -52,6 +54,7 @@ def test_routes_fall_back_to_index_with_ingress_base(client, route):
 def test_direct_access_uses_root_base(client):
     res = client.get("/parts")
     assert '<base href="/">' in res.text
+    assert "<title>Ω</title>" in res.text
     assert 'window.__BASE_PATH__ = ""' in res.text
 
 

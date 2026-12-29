@@ -39,7 +39,7 @@ def compiles(files: list[dict], tmp_path: Path, *defines: str) -> None:
     if not shutil.which("g++"):
         pytest.skip("g++ isn't installed")
     for f in files:
-        (tmp_path / f["filename"]).write_text(f["text"])
+        (tmp_path / f["filename"]).write_text(f["text"], encoding="utf-8")
     result = subprocess.run(
         [
             "g++",
@@ -55,7 +55,7 @@ def compiles(files: list[dict], tmp_path: Path, *defines: str) -> None:
             str(tmp_path / "bringup.ino"),
         ],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
     )
     assert result.returncode == 0, result.stderr
 
