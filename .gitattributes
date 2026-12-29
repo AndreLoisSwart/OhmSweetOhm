@@ -2,3 +2,4 @@
 * text=auto eol=lf
 # Windows' cmd needs CRLF.
 *.bat text eol=crlf
+*.db binary

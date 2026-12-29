@@ -3,14 +3,11 @@
 import json
 import os
 import shutil
-import signal
-import socket
 import sqlite3
 import subprocess
 import sys
 import threading
 import time
-import urllib.request
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -19,63 +16,9 @@ import pytest
 
 from app import launcher
 from app.core.config import BACKEND_DIR, REPO_DIR
+from scripts.running import WINDOWS, WRAPPER, Running, free_port, request
 
-WINDOWS = sys.platform == "win32"
 PYTHON = [sys.executable, "-m", "app.launcher"]
-WRAPPER = {"win32": "ohm.bat", "darwin": "ohm.command"}.get(sys.platform, "ohm.sh")
-
-
-def free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-
-
-def get(port: int, path: str) -> str:
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(f"http://127.0.0.1:{port}{path}", timeout=5) as res:
-        return res.read().decode("utf-8")
-
-
-class Running:
-    def __init__(self, command: list[str], env: dict[str, str], log: Path, cwd: Path) -> None:
-        self.log = log
-        with log.open("wb") as out:
-            self.process = subprocess.Popen(
-                command,
-                env=env,
-                cwd=cwd,
-                stdin=subprocess.DEVNULL,
-                stdout=out,
-                stderr=subprocess.STDOUT,
-                start_new_session=not WINDOWS,
-            )
-
-    def output(self) -> str:
-        return self.log.read_text(encoding="utf-8", errors="replace")
-
-    def wait_for_page(self, port: int) -> str:
-        deadline = time.monotonic() + 90
-        while time.monotonic() < deadline:
-            assert self.process.poll() is None, self.output()
-            if "is running at" in self.output():
-                return get(port, "/")
-            time.sleep(0.2)
-        raise AssertionError(f"No page in time:\n{self.output()}")
-
-    def finish(self) -> int:
-        """Waits for a start that should end by itself."""
-        return self.process.wait(timeout=60)
-
-    def stop(self) -> None:
-        if self.process.poll() is not None:
-            return
-        if WINDOWS:  # the whole tree: ohm.bat, uv and Python
-            kill = ["taskkill", "/T", "/F", "/PID", str(self.process.pid)]
-            subprocess.run(kill, capture_output=True, check=False)
-        else:
-            os.killpg(self.process.pid, signal.SIGINT)
-        self.process.wait(timeout=30)
 
 
 @pytest.fixture
@@ -110,9 +53,9 @@ def test_starts_serves_and_starts_again(launch, tmp_path):
     port = free_port()
     first = launch(port)
     assert "Workbench" in first.wait_for_page(port)
-    info = json.loads(get(port, "/api/app-info"))
+    info = json.loads(request(port, "/api/app-info"))
     assert (info["standalone"], info["shelf_help"]) == (True, False)
-    assert get(port, "/api/designs") == "[]"
+    assert request(port, "/api/designs") == "[]"
     assert (tmp_path / "my data" / "ohm-sweet-ohm.db").is_file()
 
     # A second start finds the first and leaves it running.

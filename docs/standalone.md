@@ -1,6 +1,6 @@
 # Standalone version
 
-The same app on a friend's own PC, without Home Assistant. Planned 2026-12-29; being built, see the build order. Ideas for after the first version are in [future-enhancements.md](future-enhancements.md) (Standalone version, later).
+The same app on a friend's own PC, without Home Assistant. Planned 2026-12-29; steps 1–7 of the build order are built. Ideas for after the first version are in [future-enhancements.md](future-enhancements.md) (Standalone version, later).
 
 ## First version
 
@@ -48,7 +48,7 @@ Ids belong to one Shelf-help database, so designs shared between people must dro
 
 Each step ends with tests passing, docs updated and its own commit.
 
-### 1. Tests on all three systems
+### 1. Tests on all three systems (built 2026-12-29)
 First, so every later step is tested on Windows and Mac as it's built.
 - The repo is already public: search it and its history for secrets and personal data first.
 - GitHub Actions on every push: backend tests on Linux, Windows and macOS; lint, frontend tests and build on Linux.
@@ -104,12 +104,21 @@ Tested: Claude Code connects with the command shown, and a plain client built on
 
 **Done when:** tests cover an upgrade with data, a failing migration that changes nothing, a newer database and the pruning of old backups.
 
-### 7. Release zip
-- Pushing a tag `vX.Y.Z` runs the tests, checks the tag matches `config.yaml`, builds the frontend, and attaches the zip and its SHA-256 to a **draft** release, published by hand.
+### 7. Release zip (built 2026-12-29)
+- Pushing a tag `vX.Y.Z` runs the tests, checks the tag matches `config.yaml`, builds the frontend, and attaches the zip and its SHA-256 to a **draft** release, published by hand (`.github/workflows/release.yml`).
+- Every push builds the zip too (`backend/scripts/build_zip.py`), and each system unpacks and uses it (`try_zip.py`), so a release holds no surprises.
 - The zip holds only what's needed to run: the backend without tests, `uv.lock`, `frontend/dist`, `config.yaml`, wrappers (executable on Mac and Linux), licence files and a short README.
-- Save a filled database from each release as a test fixture; tests upgrade every one to the latest.
+- Save a filled database from each release as a test fixture (`make_release_database.py` → `backend/tests/fixtures/databases/`; made-up data only); tests upgrade every one to the latest and open it.
 
 **Done when:** a zip built by CI starts on all three systems from an unpacked folder with a space in its path.
+
+#### Making a release
+1. The version on `main` has run well on HA for a while, and `config.yaml` names it.
+2. `cd backend && uv run python scripts/make_release_database.py`, commit the new database, and push.
+3. When the tests pass, tag that commit `v<version>` and push the tag. The release workflow refuses a tag that doesn't match `config.yaml` or has no sample database.
+4. Open the draft on GitHub, write what changed in plain words, and publish it.
+
+Don't make the first one before step 8: without `LICENSE` nobody may use the zip.
 
 ### 8. Licence and checks before sharing
 - Confirm the licence, add `LICENSE`, and explain it in plain words in the README ("source available", not "open source"). Say outright that your designs, build sheets and generated firmware are yours, products made from them may be sold, and the app or a changed copy may not.

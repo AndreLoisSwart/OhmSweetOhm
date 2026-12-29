@@ -1,0 +1,49 @@
+name: Release
+
+# Pushing a version tag builds the standalone zip, tests it on every system and puts it in
+# a draft release, to be published by hand (docs/standalone.md, Making a release).
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run --no-project backend/scripts/check_release.py "$GITHUB_REF_NAME"
+
+  tests:
+    name: Tests
+    needs: check
+    uses: ./.github/workflows/tests.yml
+
+  draft:
+    name: Draft the release
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: standalone-zip
+          path: dist
+      - name: Check the zip is whole
+        working-directory: dist
+        run: sha256sum --check ./*.sha256
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag
+          --title "Ohm Sweet Ohm $GITHUB_REF_NAME"
+          --notes "Write what changed since the last release, in plain words, before publishing."

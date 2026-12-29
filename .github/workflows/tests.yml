@@ -3,6 +3,8 @@ name: Tests
 on:
   push:
     branches: ['**']
+  # release.yml runs all of this for a version tag.
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -14,8 +16,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  zip:
+    name: Build the standalone zip
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      # The same Node version as the Dockerfile.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Build the zip
+        run: uv run --no-project backend/scripts/build_zip.py dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: standalone-zip
+          path: dist/
+          if-no-files-found: error
+
   backend:
     name: Backend (${{ matrix.os }})
+    needs: zip
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
@@ -31,6 +60,13 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
       - run: uv sync --frozen
       - run: uv run --frozen pytest -q
+      - uses: actions/download-artifact@v8
+        with:
+          name: standalone-zip
+          path: dist
+      - name: Use the zip as a new user would
+        shell: bash
+        run: uv run --no-project scripts/try_zip.py ../dist/OhmSweetOhm-v*.zip --usual-data-folder
 
   lint-and-frontend:
     name: Lint and frontend
@@ -45,7 +81,6 @@ jobs:
           uv sync --frozen
           uv run --frozen ruff check .
           uv run --frozen ruff format --check .
-      # The same Node version as the Dockerfile.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -60,6 +95,3 @@ jobs:
       - name: Test the frontend
         working-directory: frontend
         run: npm test
-      - name: Build the frontend
-        working-directory: frontend
-        run: npm run build

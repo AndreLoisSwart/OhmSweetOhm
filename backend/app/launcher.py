@@ -9,6 +9,7 @@ app modules are imported only after configure().
 
 import argparse
 import json
+import logging
 import os
 import socket
 import sys
@@ -152,9 +153,12 @@ def serve(sock: socket.socket, url: str, browser: bool) -> bool:
                 if browser:
                     show(url)
 
+    app = create_app()
+    # The MCP library reports every session; the window is for what the user needs.
+    logging.getLogger("mcp").setLevel(logging.WARNING)
     server = Server(
         uvicorn.Config(
-            create_app(),
+            app,
             log_level="warning",
             proxy_headers=False,  # trust the real address only (app/core/access.py)
             timeout_graceful_shutdown=3,

@@ -69,6 +69,7 @@ Python is managed with `uv`, the frontend with `npm`. Local image builds use Pod
 | Build frontend (served by the backend from `frontend/dist`) | `cd frontend && npm run build` |
 | Test behind a fake Ingress prefix (needs a built frontend and the backend on 8097) | `cd backend && uv run python scripts/ingress_proxy.py`, then open `http://127.0.0.1:8096/api/hassio_ingress/dev-token/` |
 | Run the standalone version (needs a built frontend; its data is in `~/.local/share/OhmSweetOhm`, not `.data/`) | `./ohm.sh` |
+| Build the standalone zip into `dist/` (needs a built frontend), and use it as a new user would | `cd backend && uv run python scripts/build_zip.py`, then `uv run --no-project scripts/try_zip.py ../dist/<zip>` |
 | Build the add-on image | `podman build -t ohm-sweet-ohm .` |
 | Run the add-on image (open via `127.0.0.1`, not `localhost`: rootless Podman resets IPv6 connections). Without the `-e`, the port behaves as on HAOS: only `/mcp`, with the token | `podman run --rm -p 8097:8097 -v ./.data:/data -e OHM_TRUSTED_CLIENTS='["0.0.0.0/0"]' ohm-sweet-ohm` |
 
@@ -76,7 +77,7 @@ Notes:
 - Data lives in `OHM_DATA_DIR`: `.data/` at the repo root in dev, `/data` in the add-on. Upload limit: `OHM_MAX_UPLOAD_MB` (default 50).
 - The add-on runs `alembic upgrade head` on every start (`addon/run.sh`).
 - `tests/test_db.py` fails if models change without a matching migration.
-- GitHub Actions (`.github/workflows/tests.yml`) runs the backend tests on Linux, Windows and macOS on every push, and lint, frontend tests and the build on Linux. Give `read_text`, `write_text` and text-mode `open` an explicit `encoding="utf-8"`: Windows defaults to another one.
+- GitHub Actions (`.github/workflows/tests.yml`) runs the backend tests on Linux, Windows and macOS on every push, and lint and the frontend tests on Linux. It also builds the standalone zip and tries it on all three. A version tag makes a draft release (`release.yml`; docs/standalone.md, Making a release). Give `read_text`, `write_text` and text-mode `open` an explicit `encoding="utf-8"`: Windows defaults to another one.
 - `npm run gen:api` exports the spec to `frontend/openapi.json` and regenerates `frontend/src/api/generated/`. Both are committed; never edit them by hand.
 - Add shadcn components with `cd frontend && npx shadcn@latest add <name>`.
 - The backend reads `frontend/dist/index.html` once at startup: restart it after rebuilding the frontend, or the page asks for old asset files and loads blank.
