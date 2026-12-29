@@ -12,6 +12,7 @@ Ohm Sweet Ohm is a personal electronics workbench: a library of off-the-shelf mo
 | `docs/mcp.md` | MCP tools and what Claude may and may not do |
 | `docs/pages.md` | Pages, the design canvas, components, visual style |
 | `docs/mvp.md` | Phase 1 scope, build order, decisions |
+| `docs/standalone.md` | Standalone version (no Home Assistant): decisions, build order |
 | `docs/future-enhancements.md` | Phase 2 (Wokwi simulation, firmware) and ideas |
 
 ## Where things live
@@ -34,7 +35,7 @@ Tests sit next to the code in the frontend (`*.test.ts`) and in `backend/tests/t
 
 ## Ground rules
 
-- **Stay inside `docs/mvp.md`.** Don't build phase 2 or ideas unless asked. If a change alters a decision, update the relevant doc in the same change.
+- **Stay inside `docs/mvp.md`**, and `docs/standalone.md` for the standalone version. Don't build phase 2 or ideas unless asked. If a change alters a decision, update the relevant doc in the same change.
 - **Shelf-help is the template.** Copy its skeleton, access layer, Ingress handling, add-on files and MCP setup rather than reinventing them, and keep its conventions.
 - **Organise by feature:** `backend/app/modules/<feature>/` (models, schemas, router, service) and `frontend/src/features/<feature>/`.
 - **The connection list is the truth.** The canvas only reads and writes placements and wires through the API; nothing about a design lives only in the frontend.
