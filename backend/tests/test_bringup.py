@@ -47,6 +47,8 @@ def compiles(files: list[dict], tmp_path: Path, *defines: str) -> None:
             "-fsyntax-only",
             "-Wall",
             "-Werror",
+            # The sketch always holds all its helpers. Clang, which is g++ on a Mac, minds.
+            "-Wno-unused-function",
             "-x",
             "c++",
             f"-I{STUB}",
