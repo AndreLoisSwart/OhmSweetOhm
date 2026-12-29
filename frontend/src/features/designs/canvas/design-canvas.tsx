@@ -294,15 +294,11 @@ export function DesignCanvas({
         const placement = node.data.placement
         const x = Math.round(node.position.x / GRID) * GRID
         const y = Math.round(node.position.y / GRID) * GRID
-        return x !== placement.x || y !== placement.y ? [{ id: placement.id, x, y }] : []
+        return x !== placement.x || y !== placement.y ? [{ placement_id: placement.id, x, y }] : []
       })
       if (!moves.length) return
       // Moving a selection is one undo step.
-      quietly(
-        actions.together(async (raw) => {
-          for (const { id, x, y } of moves) await raw.updatePlacement(id, { x, y })
-        }),
-      )
+      quietly(actions.move(moves))
     },
     [actions, alongWith],
   )

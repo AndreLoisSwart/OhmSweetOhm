@@ -906,6 +906,59 @@
         }
       }
     },
+    "/api/designs/{design_id}/positions": {
+      "put": {
+        "tags": [
+          "designs"
+        ],
+        "summary": "Move Placements",
+        "description": "Moves several parts at once, all or none.",
+        "operationId": "move_placements",
+        "parameters": [
+          {
+            "name": "design_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Design Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlacementMoves"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/designs/{design_id}/placements/{placement_id}": {
       "patch": {
         "tags": [
@@ -7840,6 +7893,52 @@
           "part_id"
         ],
         "title": "PlacementIn"
+      },
+      "PlacementMove": {
+        "properties": {
+          "placement_id": {
+            "type": "integer",
+            "title": "Placement Id"
+          },
+          "x": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": -100000.0,
+            "title": "Y"
+          }
+        },
+        "type": "object",
+        "required": [
+          "placement_id",
+          "x",
+          "y"
+        ],
+        "title": "PlacementMove"
+      },
+      "PlacementMoves": {
+        "properties": {
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/PlacementMove"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Moves"
+          }
+        },
+        "type": "object",
+        "required": [
+          "moves"
+        ],
+        "title": "PlacementMoves",
+        "description": "Parts moved together, saved as one change."
       },
       "PlacementOut": {
         "properties": {

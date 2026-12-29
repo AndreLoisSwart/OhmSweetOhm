@@ -12,6 +12,7 @@ from app.modules.designs.schemas import (
     DesignDetail,
     DesignSummary,
     DesignUpdate,
+    PlacementMoves,
     PlacementsAdd,
     PlacementUpdate,
     RevisionOut,
@@ -67,6 +68,12 @@ def delete_design(design_id: int, session: SessionDep) -> None:
 @router.post("/{design_id}/placements")
 def add_placements(design_id: int, data: PlacementsAdd, session: SessionDep) -> DesignDetail:
     return service.detail(service.add_placements(session, design_id, data.parts))
+
+
+@router.put("/{design_id}/positions")
+def move_placements(design_id: int, data: PlacementMoves, session: SessionDep) -> DesignDetail:
+    """Moves several parts at once, all or none."""
+    return service.detail(service.move_placements(session, design_id, data.moves))
 
 
 @router.patch("/{design_id}/placements/{placement_id}")

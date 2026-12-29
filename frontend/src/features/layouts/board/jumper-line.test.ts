@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cellLabel } from './geometry'
-import { joints, joinsAlong, notJoined, wirePieces } from './jumper-line'
+import { joints, joinsAlong, notJoined, obstacles, wirePieces } from './jumper-line'
 
 const at = (x: number, y = 0, room = 9) => ({ x, y, room })
 const spans = (pieces: ReturnType<typeof wirePieces>) =>
@@ -55,5 +55,34 @@ describe('wirePieces', () => {
       [35, 85, true],
       [85, 120, false],
     ])
+  })
+})
+
+describe('obstacles', () => {
+  const line = (a_strip: number, a_hole: number, b_strip: number, b_hole: number) => ({
+    a_strip,
+    a_hole,
+    b_strip,
+    b_hole,
+  })
+  const board = (...traces: ReturnType<typeof line>[]) =>
+    obstacles({ parts: [], connectors: [], jumpers: [], traces } as never)
+  const passed = (all: ReturnType<typeof obstacles>, jumper: ReturnType<typeof line>) => [
+    ...new Set(
+      notJoined(all, joints(jumper, false))
+        .filter((o) => o.strip === jumper.a_strip)
+        .map(cellLabel),
+    ),
+  ]
+
+  it('has a trace a jumper crosses, at the hole where they cross', () => {
+    expect(passed(board(line(1, 5, 4, 5)), line(2, 1, 2, 9))).toEqual(['B5'])
+  })
+
+  it('leaves out the trace a jumper is soldered to, and traces joined to that one', () => {
+    // From B9 along to B7, then up B7–A7 and back down A5–C5, all one piece of copper.
+    const own = [line(2, 7, 2, 9), line(1, 5, 1, 7), line(1, 7, 2, 7), line(1, 5, 3, 5)]
+    expect(passed(board(...own), line(2, 1, 2, 9))).toEqual([])
+    expect(passed(board(...own, line(1, 3, 3, 3)), line(2, 1, 2, 9))).toEqual(['B3'])
   })
 })

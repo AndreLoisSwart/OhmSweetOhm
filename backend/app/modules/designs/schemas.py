@@ -198,6 +198,18 @@ class PlacementUpdate(BaseModel):
     _not_null = field_validator("ref", "x", "y", "rotation", "note")(reject_null)
 
 
+class PlacementMove(BaseModel):
+    placement_id: int
+    x: Coordinate
+    y: Coordinate
+
+
+class PlacementMoves(BaseModel):
+    """Parts moved together, saved as one change."""
+
+    moves: Annotated[list[PlacementMove], Field(min_length=1, max_length=500)]
+
+
 class WireIn(BaseModel):
     a: PinRef
     b: PinRef

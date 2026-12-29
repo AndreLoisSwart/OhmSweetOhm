@@ -143,3 +143,15 @@ def test_claude_can_read_and_set_it(bench, mcp):  # noqa: F811
     assert cap(near_holes=3) == ("esp.5V", 3)
     assert cap(near="") == (None, None)
     assert api.get(f"{base}/revisions").json()[0]["author"] == "claude"
+
+
+def test_parts_move_together_or_not_at_all(bench):
+    api, base = bench
+    design = api.get(base).json()
+    esp, c1 = placed(design, "esp")["id"], placed(design, "c1")["id"]
+    moves = [{"placement_id": esp, "x": 100, "y": 50}, {"placement_id": c1, "x": 300, "y": 52}]
+    out = api.put(f"{base}/positions", json={"moves": moves}).json()
+    assert [(p["x"], p["y"]) for p in out["placements"]] == [(100, 50), (300, 50)]
+    moves = [{"placement_id": esp, "x": 0, "y": 0}, {"placement_id": 999, "x": 0, "y": 0}]
+    assert api.put(f"{base}/positions", json={"moves": moves}).status_code == 404
+    assert placed(api.get(base).json(), "esp")["x"] == 100

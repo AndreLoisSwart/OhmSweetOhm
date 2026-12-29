@@ -387,7 +387,8 @@ function DesignInspector({
             onSave={(description_md) => save({ description_md })}
             aria-label="Description"
             placeholder="What it does, where it goes…"
-            className="-ml-2 field-sizing-content min-h-16 text-sm"
+            // About a third of the panel; its corner drags it taller or shorter.
+            className="h-[30dvh] min-h-16 resize-y text-sm"
           />
         )}
       </Section>

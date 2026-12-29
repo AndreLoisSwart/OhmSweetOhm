@@ -32,6 +32,7 @@ import type {
   DesignUpdate,
   HTTPValidationError,
   ListDesignsParams,
+  PlacementMoves,
   PlacementUpdate,
   PlacementsAdd,
   RevisionOut,
@@ -718,6 +719,95 @@ export const useAddPlacements = <TError = ErrorType<HTTPValidationError>,
         TContext
       > => {
       return useMutation(getAddPlacementsMutationOptions(options), queryClient);
+    }
+    export const getMovePlacementsUrl = (designId: number,) => {
+
+
+
+
+  return `/api/designs/${designId}/positions`
+}
+
+/**
+ * Moves several parts at once, all or none.
+ * @summary Move Placements
+ */
+export const movePlacements = async (designId: number,
+    placementMoves: PlacementMoves, options?: Parameters<typeof apiFetch>[1]): Promise<DesignDetail> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return apiFetch<DesignDetail>(getMovePlacementsUrl(designId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(placementMoves)
+  }
+);}
+
+
+
+
+
+export const getMovePlacementsMutationKey = () => ['movePlacements'] as const;
+
+export const getMovePlacementsMutationOptions = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof movePlacements>>, TError,MovePlacementsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof movePlacements>>, TError,MovePlacementsMutationVariables, TContext> => {
+
+const mutationKey = getMovePlacementsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof movePlacements>>, MovePlacementsMutationVariables> = (props) => {
+          const {designId,data} = props ?? {};
+
+          return  movePlacements(designId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MovePlacementsMutationResult = NonNullable<Awaited<ReturnType<typeof movePlacements>>>
+    export type MovePlacementsMutationBody = PlacementMoves
+    export type MovePlacementsMutationError = ErrorType<HTTPValidationError>
+    export type MovePlacementsMutationVariables = {designId: number;data: PlacementMoves}
+
+    /**
+ * @summary Move Placements
+ */
+export const useMovePlacements = <TError = ErrorType<HTTPValidationError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof movePlacements>>, TError,MovePlacementsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof movePlacements>>,
+        TError,
+        MovePlacementsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMovePlacementsMutationOptions(options), queryClient);
     }
     export const getUpdatePlacementUrl = (designId: number,
     placementId: number,) => {

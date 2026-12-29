@@ -5,6 +5,7 @@ import {
   useAddPlacements,
   useAddWires,
   useApplyLayout,
+  useMovePlacements,
   useRemovePlacement,
   useRemoveWire,
   useRestoreRevision,
@@ -18,6 +19,7 @@ import type {
   DesignUpdate,
   PartStep,
   PlacementIn,
+  PlacementMove,
   PlacementUpdate,
   Snapshot,
   WireIn,
@@ -55,6 +57,7 @@ export function useDesignActions(designId: number) {
   const updateDesign = useUpdateDesign(options)
   const addPlacements = useAddPlacements(options)
   const updatePlacement = useUpdatePlacement(options)
+  const movePlacements = useMovePlacements(options)
   const removePlacement = useRemovePlacement(options)
   const addWires = useAddWires(options)
   const updateWire = useUpdateWire(options)
@@ -98,6 +101,7 @@ export function useDesignActions(designId: number) {
       addParts: (parts: PlacementIn[]) => addPlacements.mutateAsync({ designId, data: { parts } }),
       updatePlacement: (placementId: number, data: PlacementUpdate) =>
         updatePlacement.mutateAsync({ designId, placementId, data }),
+      move: (moves: PlacementMove[]) => movePlacements.mutateAsync({ designId, data: { moves } }),
       removePlacement: (placementId: number) =>
         removePlacement.mutateAsync({ designId, placementId }),
       connect: (wires: WireIn[]) => addWires.mutateAsync({ designId, data: { wires } }),
@@ -116,6 +120,8 @@ export function useDesignActions(designId: number) {
       addParts: (...args: Parameters<Raw['addParts']>) => step(() => raw.addParts(...args)),
       updatePlacement: (...args: Parameters<Raw['updatePlacement']>) =>
         step(() => raw.updatePlacement(...args)),
+      /** Parts dragged together: one request, so none jumps back while the rest are saved. */
+      move: (...args: Parameters<Raw['move']>) => step(() => raw.move(...args)),
       removePlacement: (...args: Parameters<Raw['removePlacement']>) =>
         step(() => raw.removePlacement(...args)),
       connect: (...args: Parameters<Raw['connect']>) => step(() => raw.connect(...args)),

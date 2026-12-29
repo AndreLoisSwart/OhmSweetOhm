@@ -22,6 +22,7 @@ from app.modules.designs.schemas import (
     NetOut,
     PartStep,
     PlacementIn,
+    PlacementMove,
     PlacementOut,
     PlacementUpdate,
     Snapshot,
@@ -272,6 +273,20 @@ def update_placement(
             near.set_near(placement, *_resolve(design, data.near.pin), data.near.holes)
     for field, value in changes.items():
         setattr(placement, field, value)
+    _touch(design)
+    session.commit()
+    return design
+
+
+def move_placements(
+    session: Session, design_id: int, moves: list[PlacementMove], claude: str | None = None
+) -> Design:
+    """Moves parts together, all or none, so no answer shows only some of them moved."""
+    design = get_design(session, design_id)
+    placements = [_get_placement(design, m.placement_id) for m in moves]
+    revisions.before_change(session, design, claude)
+    for placement, move in zip(placements, moves, strict=True):
+        placement.x, placement.y = _snap(move.x), _snap(move.y)
     _touch(design)
     session.commit()
     return design

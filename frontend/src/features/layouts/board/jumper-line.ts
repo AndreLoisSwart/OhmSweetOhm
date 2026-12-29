@@ -1,6 +1,6 @@
 // How a jumper is drawn so it only looks joined where it is: a solder dot at every hole it
-// joins, and a gap round any pin it merely passes.
-import type { LayoutDetail } from '@/api/generated/model'
+// joins, and a gap round any pin or soldered trace it merely passes.
+import type { LayoutDetail, TraceOut } from '@/api/generated/model'
 import { type Cell, cellLabel, STEP } from './geometry'
 import type { JumperEnds } from './jumper-move'
 
@@ -9,18 +9,45 @@ export interface Point {
   y: number
 }
 
-/** A pin or wire end a jumper might pass, and how much room a gap round it needs. */
+/** A pin, wire end or trace's pad a jumper might pass, and how much room a gap round it needs. */
 export interface Obstacle extends Cell {
   room: number
+  /** For a trace's pad: which piece of joined-up copper it's on. */
+  copper?: number
 }
 
-const PART_ROOM = 9
+/** Wider than a pad, so the copper round a hole doesn't fill the gap. */
+const PART_ROOM = STEP * 0.46
 /** Connector pins are drawn nearly as big as their hole's space. */
 const CONNECTOR_ROOM = STEP * 0.45 + 2.5
 
+/** Every hole soldered along a trace, with traces that share a hole as one piece of copper. */
+function tracePads(traces: Pick<TraceOut, keyof JumperEnds>[]): Obstacle[] {
+  const pads = traces.map((t) => joints(t, true))
+  const piece = traces.map((_, i) => i)
+  const at = new Map<string, number>()
+  pads.forEach((cells, i) => {
+    for (const cell of cells) {
+      const other = at.get(cellLabel(cell))
+      if (other === undefined) at.set(cellLabel(cell), i)
+      else if (piece[other] !== piece[i]) {
+        const [from, to] = [piece[i], piece[other]]
+        piece.forEach((p, k) => {
+          if (p === from) piece[k] = to
+        })
+      }
+    }
+  })
+  return pads.flatMap((cells, i) =>
+    cells.map((cell) => ({ ...cell, room: PART_ROOM, copper: piece[i] })),
+  )
+}
+
 /** Everything on the board a jumper could be mistaken for joining. */
-export function obstacles(layout: Pick<LayoutDetail, 'parts' | 'connectors' | 'jumpers'>) {
-  const out: Obstacle[] = []
+export function obstacles(
+  layout: Pick<LayoutDetail, 'parts' | 'connectors' | 'jumpers' | 'traces'>,
+) {
+  const out = tracePads(layout.traces)
   for (const part of layout.parts)
     if (part.on_board)
       for (const p of part.pins) out.push({ strip: p.strip, hole: p.hole, room: PART_ROOM })
@@ -58,9 +85,13 @@ export function joints(ends: JumperEnds, along: boolean): Cell[] {
   }))
 }
 
-/** The obstacles a jumper with these joints doesn't join. */
+/** The obstacles a jumper with these joints doesn't join, itself or by a trace it's soldered to. */
 export function notJoined(all: Obstacle[], joined: Cell[]): Obstacle[] {
   const own = new Set(joined.map(cellLabel))
+  const copper = new Set(
+    all.flatMap((o) => (o.copper !== undefined && own.has(cellLabel(o)) ? [o.copper] : [])),
+  )
+  for (const o of all) if (o.copper !== undefined && copper.has(o.copper)) own.add(cellLabel(o))
   return all.filter((o) => !own.has(cellLabel(o)))
 }
 

@@ -106,6 +106,8 @@ export * from './pinsReplace';
 export * from './placedRef';
 export * from './placementIn';
 export * from './placementInRotation';
+export * from './placementMove';
+export * from './placementMoves';
 export * from './placementOut';
 export * from './placementOutRotation';
 export * from './placementsAdd';

@@ -91,7 +91,7 @@ The design page has four areas around the canvas:
 - **Keep close** (2026-12-29, rules in data-model.md; `canvas/near.ts`): for a capacitor that must sit by a supply pin.
   - **Prompt:** when a wire you add makes a capacitor's two pins go to the same part, a small bar at the top of the canvas asks "Keep c1 close to esp.5V?", with **Keep close** and **Not now**. It asks once; the Inspector goes on offering it.
   - **Inspector:** any part's **Keep close to** picks a pin (the ones it's wired to first) and how many holes away at most.
-  - **On the canvas:** a dotted tether runs from the part to a ring on the pin. Dragging the other part takes it along, in one undo step, and Arrange puts it beside that part, on that pin's side.
+  - **On the canvas:** a dotted tether runs from the part to a ring on the pin. Dragging the other part takes it along, saved in one request (`PUT /positions`) as one undo step, and Arrange puts it beside that part, on that pin's side.
 - **Arrange** (step 25, 2026-12-01): the header's Arrange button lays the parts out round the board, as one undo step (one `PUT /layout`). With two or more parts selected it arranges only those, round their own anchor, keeping clear of the rest. Rules (`canvas/arrange.ts`, pure and tested):
   - The **anchor** (the board with the most signal wires; else the busiest part) stays where it is, as it is.
   - **Supply and ground wires don't shape the layout**; only signal wires do (unless a design has nothing else).
@@ -142,7 +142,7 @@ Below 1280 px wide (the board needs the room) the tray and Inspector become over
 - **Cuts:** a ring at a hole, or a bar between holes.
 - **The board itself** is in the theme's board colour (dark brown, solder mask green, blue or black) with its cut edge below; a perfboard's pads are round.
 - **Bottom links:** grey, or their colour if insulated.
-- **Jumpers and bottom links** (2026-12-29, `board/jumper-line.ts`) show where they join: a solder dot at each hole they join, and a gap round any pin or other jumper's end they only pass (a row of connector pins too close to break between is crossed by a thin dotted line). A bare bottom link on a stripboard or breadboard pattern joins every hole along it, so it has a dot at each. Their light edge keeps black ones readable. In a traced path the halo carries on through the gaps. The printed drawings still have plain lines.
+- **Jumpers and bottom links** (2026-12-29, `board/jumper-line.ts`) show where they join: a solder dot at each hole they join, and a gap round any pin, other jumper's end or soldered trace they only pass (not a trace they are soldered to) (a row of connector pins too close to break between is crossed by a thin dotted line). A bare bottom link on a stripboard or breadboard pattern joins every hole along it, so it has a dot at each. Their light edge keeps black ones readable. In a traced path the halo carries on through the gaps. The printed drawings still have plain lines.
 - **Traces** (perfboard): wide copper bands from pad to pad, tinted by net like the pads and hatched red when they short; solid on the side they're on (turned over for bottom traces), faint from the other. A double-sided board's top traces have a dashed centre line.
 - **Parts:**
   - each pin a dot in its net's colour (a tooltip gives the pin, hole and net);
