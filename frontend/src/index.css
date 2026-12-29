@@ -3,8 +3,8 @@
 @import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
 
-/* Dark mode follows the device setting. */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/* Dark or light, and which theme, is set on <html> by lib/theme.ts. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
   --color-status-green: var(--status-green);
@@ -52,7 +52,9 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
+:root,
+.light[data-theme] {
+  color-scheme: light;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -101,6 +103,22 @@
   --pin-analog: oklch(0.68 0.16 55);
   --pin-gpio: oklch(0.72 0 0);
 
+  /* Part kinds: a card's top edge and header, the library and the minimap. */
+  --kind-board: oklch(0.68 0.12 55);
+  --kind-sensor: oklch(0.68 0.12 175);
+  --kind-display: oklch(0.62 0.16 285);
+  --kind-actuator: oklch(0.66 0.17 350);
+  --kind-module: oklch(0.65 0.13 235);
+  --kind-power: oklch(0.63 0.19 27);
+  --kind-passive: oklch(0.7 0.09 95);
+  --kind-other: oklch(0.62 0.01 80);
+
+  /* A protoboard: its face, its cut edge, bare copper and the drilled holes. */
+  --board: oklch(0.9 0.035 80);
+  --board-edge: oklch(0.72 0.06 75);
+  --board-pad: oklch(0.68 0.11 60);
+  --board-hole: oklch(0.99 0 0);
+
   /* Wires are real wire colours, the same in both modes; the outline keeps them readable. */
   --wire-red: oklch(0.6 0.22 27);
   --wire-black: oklch(0.2 0 0);
@@ -115,54 +133,121 @@
   --wire-outline: oklch(0.35 0 0 / 0.75);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.74 0.11 60);
-    --primary-foreground: oklch(0.2 0.03 50);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.56 0.09 55);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.74 0.11 60);
-    --sidebar-primary-foreground: oklch(0.2 0.03 50);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.56 0.09 55);
+/* The dark themes. Each sets the colours the rest are made from; pins, wires and checks
+   are the same in all of them. Graphite is also Automatic on a dark device.
+   [data-theme] keeps them off the canvas, where React Flow sets a dark class of its own. */
+.dark[data-theme] {
+  color-scheme: dark;
+  --background: #121211;
+  --card: #1c1b1a;
+  --raised: #292725;
+  --board: #2c241c;
+  --board-edge: #17120d;
+  --board-pad: #a87b52;
+  --board-hole: #0c0b0a;
+  --border: #3a3734;
+  --input: #4a4642;
+  --foreground: #f1efec;
+  --muted-foreground: #a8a29b;
+  --primary: #dc9a62;
+  --primary-foreground: #2b1808;
+  --ring: #a06c40;
 
-    --status-green: oklch(0.75 0.14 150);
-    --status-amber: oklch(0.8 0.13 80);
-    --status-red: oklch(0.7 0.17 25);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --secondary: var(--raised);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--raised);
+  --accent: var(--raised);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.704 0.191 22.216);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--raised);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 
-    --pin-power: oklch(0.68 0.19 27);
-    --pin-ground: oklch(0.62 0 0);
-    --pin-i2c: oklch(0.68 0.15 255);
-    --pin-spi: oklch(0.68 0.17 305);
-    --pin-uart: oklch(0.72 0.15 150);
-    --pin-analog: oklch(0.76 0.15 60);
-    --pin-gpio: oklch(0.88 0 0);
+  --status-green: oklch(0.75 0.14 150);
+  --status-amber: oklch(0.8 0.13 80);
+  --status-red: oklch(0.7 0.17 25);
 
-    --wire-outline: oklch(0.82 0 0 / 0.8);
-  }
+  --pin-power: oklch(0.68 0.19 27);
+  --pin-ground: oklch(0.62 0 0);
+  --pin-i2c: oklch(0.68 0.15 255);
+  --pin-spi: oklch(0.68 0.17 305);
+  --pin-uart: oklch(0.72 0.15 150);
+  --pin-analog: oklch(0.76 0.15 60);
+  --pin-gpio: oklch(0.88 0 0);
+
+  --wire-outline: oklch(0.82 0 0 / 0.8);
+}
+
+.dark[data-theme='mask'] {
+  --background: #09130f;
+  --card: #10201a;
+  --raised: #1a3027;
+  --board: #0d3a29;
+  --board-edge: #061d14;
+  --board-pad: #c08a52;
+  --board-hole: #04100b;
+  --border: #28483b;
+  --input: #335a4b;
+  --foreground: #eaf4ee;
+  --muted-foreground: #93b3a4;
+  --primary: #e0a566;
+  --primary-foreground: #2b1808;
+  --ring: #a87945;
+}
+
+.dark[data-theme='blueprint'] {
+  --background: #0b1220;
+  --card: #121c2e;
+  --raised: #1c2a43;
+  --board: #15294a;
+  --board-edge: #0a1528;
+  --board-pad: #a88a6a;
+  --board-hole: #060c18;
+  --border: #2c3f60;
+  --input: #3a5078;
+  --foreground: #e8eef8;
+  --muted-foreground: #94a6c4;
+  --primary: #6fb6f2;
+  --primary-foreground: #06213a;
+  --ring: #4a86ba;
+}
+
+.dark[data-theme='gold'] {
+  --background: #0a0a0a;
+  --card: #161411;
+  --raised: #262117;
+  --board: #1b1710;
+  --board-edge: #050403;
+  --board-pad: #b8923e;
+  --board-hole: #040404;
+  --border: #40361d;
+  --input: #574a28;
+  --foreground: #f4eedc;
+  --muted-foreground: #b8ab88;
+  --primary: #d9b24c;
+  --primary-foreground: #1a1405;
+  --ring: #9a7d34;
+  /* Warnings lean orange here, to stand apart from the gold accent. */
+  --status-amber: oklch(0.74 0.17 52);
+}
+
+/* A slim scrollbar in the theme's colours, for the designers' panels. */
+@utility thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--input) transparent;
 }
 
 @layer base {

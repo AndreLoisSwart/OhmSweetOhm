@@ -1,7 +1,6 @@
 import { cn } from 'cn'
 import { Cable, CircleAlert, Hand, MousePointerClick, Plug } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
 import type { LayoutCheck, LayoutDetail } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { PLACEMENT_MIME } from './board/highlight'
@@ -10,16 +9,29 @@ import type { LayoutActions } from './use-layout-actions'
 
 function Group({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
-    <section className="grid gap-1">
+    <section className="grid grid-cols-1 gap-1">
       <h3 className="px-2 text-xs font-medium text-muted-foreground">
         {title} <span className="tabular-nums">({count})</span>
       </h3>
       {count > 0 ? (
-        <ul className="grid gap-0.5">{children}</ul>
+        <ul className="grid grid-cols-1 gap-0.5">{children}</ul>
       ) : (
         <p className="px-2 text-xs text-muted-foreground/70">None</p>
       )}
     </section>
+  )
+}
+
+/** A part's ref, where it is, and its name below, wrapped to the panel. */
+function PartName({ refName, name, at }: { refName: string; name: string; at?: string | null }) {
+  return (
+    <span className="block">
+      <span className="flex items-baseline gap-2">
+        <span className="min-w-0 flex-1 font-mono font-medium wrap-anywhere">{refName}</span>
+        {at && <span className="shrink-0 font-mono text-xs text-primary">{at}</span>}
+      </span>
+      <span className="block text-xs wrap-break-word text-muted-foreground">{name}</span>
+    </span>
   )
 }
 
@@ -36,6 +48,7 @@ export function PartsTray({
   selected,
   onSelect,
   onAddConnector,
+  onAddFootprint,
   readOnly,
 }: {
   layout: LayoutDetail
@@ -44,6 +57,8 @@ export function PartsTray({
   onArm: (placementId: number | null) => void
   selected: number | null
   onSelect: (placementId: number) => void
+  /** Open the part's footprint, for one without. */
+  onAddFootprint: (partId: number) => void
   /** Make a connector carrying these off-board pins, in order. */
   onAddConnector: (pins: string[]) => void
   readOnly: boolean
@@ -55,7 +70,7 @@ export function PartsTray({
     if (check.pins[0]) needs.set(check.pins[0].split('.')[0], check.pins)
 
   return (
-    <div className="grid content-start gap-4 overflow-y-auto p-2">
+    <div className="thin-scroll grid min-h-0 flex-1 grid-cols-1 content-start gap-4 overflow-y-auto p-2">
       <Group title="Not placed yet" count={layout.not_placed.length}>
         {layout.not_placed.map((p) => (
           <li
@@ -66,15 +81,12 @@ export function PartsTray({
               event.dataTransfer.effectAllowed = 'move'
             }}
             className={cn(
-              'grid gap-1 rounded-md border px-2 py-1.5 text-sm',
+              'grid grid-cols-1 gap-1 rounded-md border px-2 py-1.5 text-sm',
               p.has_footprint && !readOnly && 'cursor-grab',
               armed === p.placement_id && 'border-primary bg-primary/10',
             )}
           >
-            <div className="flex items-center gap-2">
-              <span className="font-mono font-medium">{p.ref}</span>
-              <span className="min-w-0 truncate text-xs text-muted-foreground">{p.part_name}</span>
-            </div>
+            <PartName refName={p.ref} name={p.part_name} />
             {p.has_footprint ? (
               !readOnly && (
                 <div className="flex flex-wrap gap-1">
@@ -103,9 +115,13 @@ export function PartsTray({
               <div className="flex flex-wrap items-center gap-1 text-xs text-status-amber">
                 <CircleAlert className="size-3.5" />
                 No footprint:
-                <Link to={`/parts/${p.part_id}`} className="underline underline-offset-2">
+                <button
+                  type="button"
+                  className="underline underline-offset-2"
+                  onClick={() => onAddFootprint(p.part_id)}
+                >
                   add one
-                </Link>
+                </button>
                 {!readOnly && (
                   <>
                     or
@@ -132,15 +148,11 @@ export function PartsTray({
               type="button"
               onClick={() => onSelect(p.placement_id)}
               className={cn(
-                'flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted',
+                'block w-full rounded-md px-2 py-1 text-left text-sm hover:bg-muted',
                 selected === p.placement_id && 'bg-muted',
               )}
             >
-              <span className="font-mono font-medium">{p.ref}</span>
-              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                {p.part_name}
-              </span>
-              <span className="font-mono text-xs text-muted-foreground">{p.at}</span>
+              <PartName refName={p.ref} name={p.part_name} at={p.at} />
             </button>
           </li>
         ))}
@@ -154,18 +166,13 @@ export function PartsTray({
                 type="button"
                 onClick={() => onSelect(p.placement_id)}
                 className={cn(
-                  'grid w-full gap-0.5 rounded-md px-2 py-1 text-left text-sm hover:bg-muted',
+                  'grid w-full grid-cols-1 gap-0.5 rounded-md px-2 py-1 text-left text-sm hover:bg-muted',
                   selected === p.placement_id && 'bg-muted',
                 )}
               >
-                <span className="flex items-center gap-2">
-                  <span className="font-mono font-medium">{p.ref}</span>
-                  <span className="min-w-0 truncate text-xs text-muted-foreground">
-                    {p.part_name}
-                  </span>
-                </span>
+                <PartName refName={p.ref} name={p.part_name} />
                 {missing.length > 0 && (
-                  <span className="text-xs text-status-amber">
+                  <span className="text-xs wrap-break-word text-status-amber">
                     Needs a connector: {missing.map((k) => k.split('.')[1]).join(', ')}
                   </span>
                 )}

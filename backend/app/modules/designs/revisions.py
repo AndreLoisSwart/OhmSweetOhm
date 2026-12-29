@@ -6,15 +6,18 @@
 - The latest 50 are kept.
 """
 
+from contextlib import suppress
 from datetime import timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.db import utcnow
-from app.core.errors import NotFoundError
+from app.core.errors import ConflictError, NotFoundError
+from app.modules.designs import near
 from app.modules.designs.models import Design, Placement, Revision, Wire
 from app.modules.designs.schemas import (
+    NearSnapshot,
     PlacementSnapshot,
     RevisionOut,
     Snapshot,
@@ -38,6 +41,7 @@ def snapshot_of(design: Design) -> Snapshot:
                 rotation=p.rotation,
                 note=p.note,
                 build_step=p.build_step,
+                near=NearSnapshot(**p.near) if p.near else None,
             )
             for p in design.placements
         ],
@@ -103,6 +107,10 @@ def apply_snapshot(session: Session, design: Design, snapshot: Snapshot) -> None
         )
     }
     wanted = {p.ref: p for p in snapshot.placements if p.part_id in parts}
+    # Links are set afresh below, once every part is there.
+    for placement in design.placements:
+        near.clear_near(placement)
+    session.flush()
     for placement in list(design.placements):
         keep = wanted.get(placement.ref)
         if keep is None or keep.part_id != placement.part_id:
@@ -118,6 +126,12 @@ def apply_snapshot(session: Session, design: Design, snapshot: Snapshot) -> None
         placement.x, placement.y = item.x, item.y
         placement.rotation, placement.note = item.rotation, item.note
         placement.build_step = item.build_step
+    session.flush()
+    for ref, item in wanted.items():
+        host = item.near and _resolve(by_ref, item.near.pin, item.near.pin_id)
+        if host:
+            with suppress(ConflictError):
+                near.set_near(by_ref[ref], *host, item.near.holes)
     session.flush()
 
     joined: set[frozenset] = set()

@@ -22,8 +22,15 @@ export interface CardPart<P extends CardPin = CardPin> {
 export const GRID = 10
 /** Distance between neighbouring pins: two grid steps, roughly 0.1" headers at 1:1. */
 export const PITCH = 20
-/** Header with the ref and part name. */
+/** Header with the ref and the part's name on up to two lines. */
 export const HEADER = 40
+/** Narrowest card (less for a short name), so a ref fits beside its marks; and the widest a
+ * long name makes one. */
+const MIN_WIDTH = 140
+const MAX_NAME_WIDTH = 200
+/** Estimated width of one character of the name (10px Geist), and the header's padding. */
+const NAME_CHAR_W = 5.6
+const NAME_PADDING = 16
 /** Estimated width of one label character (11px monospace). */
 export const CHAR_W = 7
 
@@ -60,11 +67,35 @@ export interface CardLayout<P extends CardPin = CardPin> {
   height: number
   /** Top of the header block (below any top-side labels). */
   headerTop: number
+  /** The part's name, wrapped to the card: one or two lines, the last one cut if need be. */
+  nameLines: string[]
   slots: PinSlot<P>[]
 }
 
 const roundUp = (n: number, step: number) => Math.ceil(n / step) * step
 const labelLength = (pins: CardPin[]) => Math.max(0, ...pins.map((p) => p.name.length)) * CHAR_W
+
+/** Wraps a name to a card's width, by words. Null if two lines don't hold it all. */
+function wrapName(name: string, width: number): string[] | null {
+  const max = Math.floor((width - NAME_PADDING) / NAME_CHAR_W)
+  const lines: string[] = []
+  for (const word of name.split(/\s+/).filter(Boolean)) {
+    const last = lines.at(-1)
+    if (last !== undefined && last.length + 1 + word.length <= max)
+      lines[lines.length - 1] = `${last} ${word}`
+    else lines.push(word)
+  }
+  return lines.length <= 2 && lines.every((line) => line.length <= max) ? lines : null
+}
+
+/** The name on two lines however long it is, ending in an ellipsis. */
+function clipName(name: string, width: number): string[] {
+  const max = Math.floor((width - NAME_PADDING) / NAME_CHAR_W)
+  const space = name.lastIndexOf(' ', max)
+  const first = space > 0 ? name.slice(0, space) : name.slice(0, max)
+  const rest = name.slice(first.length).trim()
+  return [first, rest.length > max ? `${rest.slice(0, max - 1).trimEnd()}…` : rest]
+}
 
 /** Card size and handle positions for a part at a rotation. All edges land on the grid. */
 export function layoutCard<P extends CardPin>(
@@ -92,13 +123,11 @@ export function layoutCard<P extends CardPin>(
   const rightCol = band('right')
   const rows = Math.max(bySide.left.length, bySide.right.length)
   const cols = Math.max(bySide.top.length, bySide.bottom.length)
-  // The header's monospace line is a little wider per character than the pin labels.
-  const headerWidth = Math.max(part.name.length, 8) * 7.5 + 24
-
-  const width = roundUp(
-    Math.max(leftCol + rightCol + 20, cols * PITCH + 2 * GRID, headerWidth),
-    PITCH,
-  )
+  const narrowest = Math.min(MIN_WIDTH, Math.max(part.name.length, 8) * 7.5 + 24)
+  let width = roundUp(Math.max(leftCol + rightCol + 20, cols * PITCH + 2 * GRID, narrowest), PITCH)
+  // The pins set the width; a name that doesn't fit two lines widens it, up to a point.
+  while (width < MAX_NAME_WIDTH && !wrapName(part.name, width)) width += PITCH
+  const nameLines = wrapName(part.name, width) ?? clipName(part.name, width)
   const rowsTop = topBand + HEADER
   const height = roundUp(rowsTop + rows * PITCH + (rows ? GRID : 0) + bottomBand, PITCH)
   const colsLeft = roundUp((width - cols * PITCH) / 2, GRID)
@@ -113,7 +142,7 @@ export function layoutCard<P extends CardPin>(
       if (side === 'bottom') slots.push({ pin, side, x: colsLeft + along, y: height })
     })
   }
-  return { width, height, headerTop: topBand, slots }
+  return { width, height, headerTop: topBand, nameLines, slots }
 }
 
 /** A pin on the canvas: `ref.PIN`, as wires and MCP tools name them. */

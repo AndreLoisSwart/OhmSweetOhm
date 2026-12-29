@@ -134,15 +134,18 @@ export function freeSpot(
 /** The design's placements and wires, as undo sends them back (PUT /layout). */
 export function snapshotOf(design: DesignDetail): Snapshot {
   return {
-    placements: design.placements.map(({ ref, part_id, x, y, rotation, note, build_step }) => ({
-      ref,
-      part_id,
-      x,
-      y,
-      rotation,
-      note,
-      build_step,
-    })),
+    placements: design.placements.map(
+      ({ ref, part_id, x, y, rotation, note, build_step, near }) => ({
+        ref,
+        part_id,
+        x,
+        y,
+        rotation,
+        note,
+        build_step,
+        near: near && { pin: near.pin, pin_id: near.pin_id, holes: near.holes },
+      }),
+    ),
     wires: design.wires.map(({ a, b, a_pin_id, b_pin_id, color, label }) => ({
       a,
       b,

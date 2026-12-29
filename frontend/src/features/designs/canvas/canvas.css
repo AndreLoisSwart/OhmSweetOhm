@@ -8,6 +8,8 @@
   --xy-controls-button-color: var(--foreground);
   --xy-controls-button-color-hover: var(--foreground);
   --xy-controls-button-border-color: var(--border);
+  --xy-minimap-background-color: var(--card);
+  --xy-minimap-mask-background-color: color-mix(in oklch, var(--background) 65%, transparent);
   --xy-connectionline-stroke: var(--primary);
   --xy-connectionline-stroke-width: 3;
   --xy-selection-background-color: color-mix(in oklch, var(--primary) 10%, transparent);
@@ -133,6 +135,25 @@
 }
 
 /* Where a net's shared trunk branches, as on a schematic. */
+/* Keep close: a part's tether to the pin it belongs near. */
+.ohm-canvas .tethers {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+.ohm-canvas .tethers circle {
+  stroke-dasharray: none;
+}
+
 .ohm-canvas .junction {
   position: absolute;
   width: 9px;

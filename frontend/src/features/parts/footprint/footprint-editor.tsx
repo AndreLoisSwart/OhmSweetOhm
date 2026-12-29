@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Wand2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { errorMessage } from '@/api/fetcher'
 import type { PartDetail } from '@/api/generated/model'
@@ -168,7 +168,14 @@ function FootprintPreview({ part, parsed }: { part: PartDetail; parsed: Parsed }
  * adjusted by hand; saved together. The page keys it on the pins, so a changed pin list
  * starts a fresh draft.
  */
-export function FootprintEditor({ part }: { part: PartDetail }) {
+export function FootprintEditor({
+  part,
+  onDirty,
+}: {
+  part: PartDetail
+  /** Told when there are unsaved changes, and when there no longer are. */
+  onDirty?: (dirty: boolean) => void
+}) {
   const saved = useMemo(() => fromPart(part.pins, part.body_mm), [part.pins, part.body_mm])
   const [draft, setDraft] = useState<FootprintDraft>(saved)
   const [span, setSpan] = useState('')
@@ -185,6 +192,7 @@ export function FootprintEditor({ part }: { part: PartDetail }) {
   })
   const parsed = useMemo(() => parse(draft), [draft])
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty])
 
   const generate = async () => {
     const spanMm = Number(span.replace(',', '.'))

@@ -1,6 +1,4 @@
 import {
-  ArrowLeft,
-  Bot,
   CircuitBoard,
   FlipHorizontal2,
   History,
@@ -13,9 +11,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   Printer,
-  Redo2,
   Tag,
-  Undo2,
   Waypoints,
   X,
 } from 'lucide-react'
@@ -35,7 +31,6 @@ import { EmptyState } from '@/components/empty-state'
 import { usePageWidth } from '@/components/layout/page-width'
 import { DetailSkeleton } from '@/components/loading'
 import { NotFound } from '@/components/not-found'
-import { ReadOnlyBadge } from '@/components/read-only-badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -43,7 +38,20 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { ThemeMenu } from '@/components/theme-menu'
 import { savedTracing, saveTracing } from '@/features/designs/canvas/highlight'
+import {
+  CanvasPanel,
+  ChangedNotice,
+  DesignerFrame,
+  DesignerHeader,
+  HeaderGroup,
+  HeaderToggle,
+  SidePanel,
+  UndoRedo,
+} from '@/features/designs/designer-frame'
+import { QuickLook } from '@/features/parts/quick-look'
+import { useQuickLook } from '@/features/parts/use-quick-look'
 import { quietly } from '@/features/designs/use-design-actions'
 import { usePanels } from '@/features/designs/use-panels'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
@@ -73,7 +81,6 @@ import { BoardBuildBar } from './board-build-bar'
 import { useBoardBuild } from './use-board-build'
 import { PartsTray } from './parts-tray'
 import { type LayoutActions, useLayoutActions } from './use-layout-actions'
-import { ViewSwitcher } from './view-switcher'
 
 /** Notices changes this page didn't make (Claude, another tab), as the design page does. */
 function useOutsideChanges(layout: LayoutDetail, actions: LayoutActions) {
@@ -284,10 +291,16 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
     setArmedRotation(0)
   }
 
+  const quickLook = useQuickLook(
+    selected?.kind === 'part'
+      ? layout.parts.find((p) => p.placement_id === selected.id)?.part_id
+      : undefined,
+  )
+
   // Keys: V C J K pick a tool, R turns the selection, Delete removes it, F flips,
   // Esc steps back, Ctrl+Z undo.
   useEffect(() => {
-    if (readOnly) return
+    if (readOnly || quickLook.isOpen) return
     const onKey = (event: KeyboardEvent) => {
       const target = event.target
       if (
@@ -383,6 +396,7 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
       selected={selected}
       actions={actions}
       readOnly={readOnly}
+      onQuickLook={quickLook.open}
       onHoverPin={setHoveredPin}
       onPickPin={(id, pin) => setSelected({ kind: 'connector', id, pin })}
       onTraceFrom={(cell) => {
@@ -423,107 +437,72 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
         setArmed(null)
         setTrayOpen(false)
       }}
+      onAddFootprint={(partId) => quickLook.open(partId, 'footprint')}
       readOnly={readOnly}
     />
   )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header
-        className={cn(
-          'flex shrink-0 items-center gap-1 border-b px-2',
-          // On a phone, two rows: the name, then the views and tools, so nothing scrolls.
-          readOnly ? 'flex-wrap py-1' : 'h-12',
-        )}
+    <DesignerFrame phone={readOnly}>
+      <DesignerHeader
+        back={{ to: `/designs/${design.id}`, label: 'Back to the schematic' }}
+        designId={design.id}
+        layoutId={layout.id}
+        phone={readOnly}
+        what="Layouts"
+        name={
+          <h1
+            className={cn(
+              'truncate font-semibold',
+              // Lines up with the schematic's name, which is a field.
+              !readOnly && 'border border-transparent px-2 py-1',
+            )}
+          >
+            {design.name}
+          </h1>
+        }
       >
-        <Button asChild variant="ghost" size="icon-sm">
-          <Link to={`/designs/${design.id}`} aria-label="Back to the schematic">
-            <ArrowLeft />
-          </Link>
-        </Button>
-        <span
-          className={cn('min-w-0 truncate font-semibold', readOnly ? 'flex-1' : 'hidden sm:inline')}
-        >
-          {design.name}
-        </span>
-        {readOnly && (
-          <>
-            <ReadOnlyBadge what="Layouts" />
-            <div className="basis-full" />
-          </>
-        )}
-        <ViewSwitcher designId={design.id} current={layout.id} readOnly={readOnly} />
-        <div className="flex-1" />
-        <Button
-          variant={flipped ? 'secondary' : 'ghost'}
-          size={readOnly ? 'icon-sm' : 'sm'}
-          aria-pressed={flipped}
-          title="Turn the board over (F): the copper side, mirrored"
-          onClick={() => setFlipped((f) => !f)}
-        >
-          <FlipHorizontal2 />
-          <span className="hidden sm:inline">{flipped ? 'Copper side' : 'Component side'}</span>
-        </Button>
-        <Button
-          variant={throughSeries ? 'secondary' : 'ghost'}
-          size={readOnly ? 'icon-sm' : 'sm'}
-          aria-label="Trace through series parts"
-          aria-pressed={throughSeries}
-          title="Trace through series parts: a traced path may cross a resistor"
-          onClick={() => {
-            saveTracing(!throughSeries)
-            setThroughSeries(!throughSeries)
-          }}
-        >
-          <Waypoints />
-        </Button>
-        <Button
-          variant={pinNames ? 'secondary' : 'ghost'}
-          size={readOnly ? 'icon-sm' : 'sm'}
-          aria-label="Connector pin names"
-          aria-pressed={pinNames}
-          title="Show every connector's pin names, not just the selected one's"
-          onClick={() => {
-            savePinNames(!pinNames)
-            setPinNames(!pinNames)
-          }}
-        >
-          <Tag />
-        </Button>
-        <Button
-          variant={build.open ? 'secondary' : 'ghost'}
-          size={readOnly ? 'icon-sm' : 'sm'}
-          aria-pressed={build.open}
-          title="Step through building the board: what to solder when, then what to plug in (B)"
-          onClick={build.toggle}
-        >
-          <ListOrdered />
-          <span className="hidden sm:inline">Build order</span>
-        </Button>
-        {!readOnly && (
-          <>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Undo"
-              title="Undo (Ctrl+Z)"
-              disabled={!actions.canUndo}
-              onClick={() => quietly(actions.undo())}
-            >
-              <Undo2 />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Redo"
-              title="Redo (Ctrl+Shift+Z)"
-              disabled={!actions.canRedo}
-              onClick={() => quietly(actions.redo())}
-            >
-              <Redo2 />
-            </Button>
-          </>
-        )}
+        <HeaderGroup>
+          <HeaderToggle
+            icon={FlipHorizontal2}
+            label={flipped ? 'Copper side' : 'Component side'}
+            text={flipped ? 'Copper side' : 'Component side'}
+            title="Turn the board over (F): the copper side, mirrored"
+            pressed={flipped}
+            onClick={() => setFlipped((f) => !f)}
+          />
+          <HeaderToggle
+            icon={Tag}
+            label="Connector pin names"
+            title="Show every connector's pin names, not just the selected one's"
+            pressed={pinNames}
+            onClick={() => {
+              savePinNames(!pinNames)
+              setPinNames(!pinNames)
+            }}
+          />
+        </HeaderGroup>
+        <HeaderGroup>
+          <HeaderToggle
+            icon={Waypoints}
+            label="Trace through series parts"
+            title="Trace through series parts: a traced path may cross a resistor"
+            pressed={throughSeries}
+            onClick={() => {
+              saveTracing(!throughSeries)
+              setThroughSeries(!throughSeries)
+            }}
+          />
+          <HeaderToggle
+            icon={ListOrdered}
+            label="Build order"
+            text="Build order"
+            title="Step through building the board: what to solder when, then what to plug in (B)"
+            pressed={build.open}
+            onClick={build.toggle}
+          />
+        </HeaderGroup>
+        {!readOnly && <UndoRedo actions={actions} />}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label="More">
@@ -541,6 +520,7 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
                 Print build sheet
               </Link>
             </DropdownMenuItem>
+            <ThemeMenu />
           </DropdownMenuContent>
         </DropdownMenu>
         {!wide && (
@@ -554,6 +534,7 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
             <Info />
           </Button>
         )}
+        <QuickLook look={quickLook.look} designId={design.id} onClose={quickLook.close} />
         <LayoutHistoryDialog
           layoutId={layout.id}
           open={historyOpen}
@@ -561,33 +542,21 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
           actions={actions}
           readOnly={readOnly}
         />
-      </header>
-      {changedBy.who && (
-        <div className="flex shrink-0 items-center gap-2 border-b bg-primary/10 px-3 py-1.5 text-sm">
-          <Bot className="size-4 shrink-0" />
-          <span className="flex-1">
-            {changedBy.who === 'claude'
-              ? 'Claude changed this layout.'
-              : 'This layout was changed elsewhere.'}
-          </span>
-          <Button
-            variant="link"
-            size="sm"
-            className="h-auto px-0"
-            onClick={() => setHistoryOpen(true)}
-          >
-            History
-          </Button>
-          <Button variant="ghost" size="icon-xs" aria-label="Dismiss" onClick={changedBy.dismiss}>
-            <X />
-          </Button>
-        </div>
-      )}
-      <div className="flex min-h-0 flex-1">
-        {wide && panels.library && (
-          <aside className="flex w-64 shrink-0 flex-col border-r">{tray}</aside>
+      </DesignerHeader>
+      <ChangedNotice
+        who={changedBy.who}
+        what="layout"
+        phone={readOnly}
+        onHistory={() => setHistoryOpen(true)}
+        onDismiss={changedBy.dismiss}
+      />
+      <div className={cn('flex min-h-0 flex-1', !readOnly && 'gap-2')}>
+        {wide && panels.library.open && (
+          <SidePanel side="left" size={panels.library.size} label="the parts tray">
+            {tray}
+          </SidePanel>
         )}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <CanvasPanel phone={readOnly}>
           <div className="@container relative min-h-0 flex-1">
             <BoardCanvas
               layout={shown}
@@ -676,25 +645,27 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
                   variant="outline"
                   size="icon-sm"
                   className="absolute top-2 left-2 z-10 bg-card"
-                  onClick={panels.toggleLibrary}
-                  aria-pressed={panels.library}
-                  aria-label={panels.library ? 'Hide the parts tray' : 'Show the parts tray'}
-                  title={panels.library ? 'Hide the parts tray' : 'Show the parts tray'}
+                  onClick={panels.library.toggle}
+                  aria-pressed={panels.library.open}
+                  aria-label={panels.library.open ? 'Hide the parts tray' : 'Show the parts tray'}
+                  title={panels.library.open ? 'Hide the parts tray' : 'Show the parts tray'}
                 >
-                  {panels.library ? <PanelLeftClose /> : <PanelLeftOpen />}
+                  {panels.library.open ? <PanelLeftClose /> : <PanelLeftOpen />}
                 </Button>
                 <Button
                   variant="outline"
                   size="icon-sm"
                   className="absolute top-2 right-2 z-10 bg-card"
-                  onClick={panels.toggleInspector}
-                  aria-pressed={panels.inspector}
+                  onClick={panels.inspector.toggle}
+                  aria-pressed={panels.inspector.open}
                   aria-label={
-                    panels.inspector ? 'Hide the details panel' : 'Show the details panel'
+                    panels.inspector.open ? 'Hide the details panel' : 'Show the details panel'
                   }
-                  title={panels.inspector ? 'Hide the details panel' : 'Show the details panel'}
+                  title={
+                    panels.inspector.open ? 'Hide the details panel' : 'Show the details panel'
+                  }
                 >
-                  {panels.inspector ? <PanelRightClose /> : <PanelRightOpen />}
+                  {panels.inspector.open ? <PanelRightClose /> : <PanelRightOpen />}
                 </Button>
               </>
             )}
@@ -753,12 +724,19 @@ function LayoutEditor({ layout, design }: { layout: LayoutDetail; design: Design
               if (!wide) setChecksOpen(false)
             }}
           />
-        </div>
-        {wide && panels.inspector && (
-          <aside className="w-80 shrink-0 overflow-y-auto border-l p-4">{inspector}</aside>
+        </CanvasPanel>
+        {wide && panels.inspector.open && (
+          <SidePanel
+            side="right"
+            size={panels.inspector.size}
+            label="the details panel"
+            className="p-4"
+          >
+            {inspector}
+          </SidePanel>
         )}
       </div>
-    </div>
+    </DesignerFrame>
   )
 }
 

@@ -7,11 +7,12 @@ import {
   Loader2Icon,
 } from 'lucide-react'
 
+import { useColorMode } from '@/lib/theme'
+
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
-      // Follows the device, like the rest of the app.
-      theme="system"
+      theme={useColorMode()}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

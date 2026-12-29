@@ -55,7 +55,7 @@ export function LibraryPanel({
           className="pl-8"
         />
       </div>
-      <ul className="min-h-0 flex-1 overflow-y-auto px-1 pb-2">
+      <ul className="thin-scroll min-h-0 flex-1 overflow-y-auto px-1 pb-2">
         {parts.map((part) => (
           <li
             key={part.id}
@@ -68,8 +68,12 @@ export function LibraryPanel({
           >
             <GripVertical className="size-3.5 shrink-0 text-muted-foreground/60 max-lg:hidden" />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium">{part.name}</div>
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <div className="text-sm font-medium wrap-break-word">{part.name}</div>
+              <div className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+                <span
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ background: `var(--kind-${part.kind})` }}
+                />
                 {PART_KIND_LABELS[part.kind]} · {plural(part.pin_count, 'pin')}
                 {!part.verified && (
                   // Compact in this narrow column; the part page has the full badge.

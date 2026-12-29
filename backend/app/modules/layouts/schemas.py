@@ -562,6 +562,7 @@ class SheetPartOut(BaseModel):
     rotation: int
     mount: str
     on_board: bool
+    fit_at: str | None
 
 
 class SheetConnectorOut(BaseModel):

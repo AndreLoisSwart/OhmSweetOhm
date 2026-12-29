@@ -46,6 +46,7 @@ import { BuildOrderBar } from '../build-order-bar'
 import type { BuildOrder } from '../use-build-order'
 import { FocusContext, focusClass, focusOf, netLevels } from './focus'
 import { HighlightContext } from './highlight'
+import { followersOf, tethers } from './near'
 import { makeTracer } from './trace'
 import {
   netsByPin,
@@ -57,11 +58,16 @@ import {
 } from './model'
 import { PartNode } from './part-node'
 import { placeLabels } from './labels'
+import { useColorMode } from '@/lib/theme'
 import { route } from './routing'
 import { WireEdge } from './wire-edge'
 
 const nodeTypes = { part: PartNode }
 const edgeTypes = { wire: WireEdge }
+
+/** Where keys belong to what has the focus: fields, and anything open over the canvas. */
+const OWN_KEYS =
+  'input, textarea, select, [contenteditable=true], [role=dialog], [role=alertdialog]'
 
 type Props = {
   design: DesignDetail
@@ -73,6 +79,8 @@ type Props = {
   readOnly: boolean
   /** The build order view (build-order-bar.tsx). */
   build: BuildOrder
+  /** Something is open over the canvas: its keys are off. */
+  paused: boolean
   /** Overlays on the canvas (the library button, an empty-design hint). */
   children?: ReactNode
 }
@@ -86,9 +94,11 @@ export function DesignCanvas({
   actions,
   readOnly,
   build,
+  paused,
   children,
 }: Props) {
   const store = useContext(HighlightContext)
+  const colorMode = useColorMode()
   const { fitView, screenToFlowPosition } = useReactFlow()
   // Read-only is the phone view (docs/pages.md).
   const fit = readOnly ? PHONE_FIT : FIT
@@ -159,6 +169,12 @@ export function DesignCanvas({
   const names = useMemo(
     () => new Map(design.placements.map((p) => [String(p.id), p.ref])),
     [design],
+  )
+
+  // Keep close: drawn from where the cards are, so they follow a drag.
+  const ties = useMemo(
+    () => tethers(design, new Map(nodes.map((n) => [Number(n.id), n.position]))),
+    [design, nodes],
   )
 
   // Junction dots take their net's colour (its first wire's) and focus level.
@@ -243,9 +259,38 @@ export function DesignCanvas({
     [actions],
   )
 
+  // Parts kept close to a dragged one come along, where they are relative to it.
+  const alongWith = useCallback(
+    (dragged: PartNodeType[]) => {
+      const [first] = dragged
+      if (!first) return []
+      const dx = first.position.x - first.data.placement.x
+      const dy = first.position.y - first.data.placement.y
+      const ids = followersOf(
+        design,
+        dragged.map((n) => n.data.placement.id),
+      )
+      return nodes
+        .filter((n) => ids.has(n.data.placement.id))
+        .map((n) => ({
+          ...n,
+          position: { x: n.data.placement.x + dx, y: n.data.placement.y + dy },
+        }))
+    },
+    [design, nodes],
+  )
+  const onNodeDrag = useCallback(
+    (_: unknown, __: PartNodeType, dragged: PartNodeType[]) => {
+      const along = alongWith(dragged)
+      if (along.length)
+        onNodesChange(along.map(({ id, position }) => ({ type: 'position', id, position })))
+    },
+    [alongWith, onNodesChange],
+  )
+
   const onNodeDragStop = useCallback(
     (_: unknown, __: PartNodeType, dragged: PartNodeType[]) => {
-      const moves = dragged.flatMap((node) => {
+      const moves = [...dragged, ...alongWith(dragged)].flatMap((node) => {
         const placement = node.data.placement
         const x = Math.round(node.position.x / GRID) * GRID
         const y = Math.round(node.position.y / GRID) * GRID
@@ -259,14 +304,14 @@ export function DesignCanvas({
         }),
       )
     },
-    [actions],
+    [actions, alongWith],
   )
 
   // Build order keys, on a phone too: B opens and closes it; arrows step; Esc closes.
   useEffect(() => {
+    if (paused) return
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable=true]'))
-        return
+      if ((e.target as HTMLElement).closest(OWN_KEYS)) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const key = e.key.toLowerCase()
       if (key === 'b') build.toggle()
@@ -277,14 +322,13 @@ export function DesignCanvas({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [build])
+  }, [build, paused])
 
   // Keys: undo and redo, and R to rotate.
   useEffect(() => {
-    if (readOnly) return
+    if (readOnly || paused) return
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable=true]'))
-        return
+      if ((e.target as HTMLElement).closest(OWN_KEYS)) return
       const mod = e.ctrlKey || e.metaKey
       const key = e.key.toLowerCase()
       // F focuses the selected parts (or ends focus); Esc ends it. Not in build order.
@@ -320,7 +364,7 @@ export function DesignCanvas({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [readOnly, nodes, actions, focusIds, focusSelection, build.open])
+  }, [readOnly, nodes, actions, focusIds, focusSelection, build.open, paused])
 
   const onDragOver = (e: DragEvent) => {
     if (!e.dataTransfer.types.includes(PART_DRAG_TYPE)) return
@@ -345,7 +389,7 @@ export function DesignCanvas({
           <WireMoveContext.Provider value={readOnly ? null : moveWireEnd}>
             <ReactFlow
               className={cn('ohm-canvas', readOnly && 'read-only')}
-              colorMode="system"
+              colorMode={colorMode}
               nodes={nodes}
               edges={edges}
               nodeTypes={nodeTypes}
@@ -354,6 +398,7 @@ export function DesignCanvas({
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
               onBeforeDelete={onBeforeDelete}
+              onNodeDrag={onNodeDrag}
               onNodeDragStop={onNodeDragStop}
               isValidConnection={isValidConnection}
               connectionMode={ConnectionMode.Loose}
@@ -368,7 +413,7 @@ export function DesignCanvas({
               // Otherwise a tap on a pin starts a wire even when nodesConnectable is off.
               connectOnClick={!readOnly}
               edgesReconnectable={false}
-              deleteKeyCode={readOnly ? null : ['Delete', 'Backspace']}
+              deleteKeyCode={readOnly || paused ? null : ['Delete', 'Backspace']}
               onEdgeMouseEnter={(_, e) => store.hover(nets.get(e.data!.wire.a)?.pins ?? [])}
               onEdgeMouseLeave={() => store.hover([])}
               onPaneClick={() => {
@@ -394,8 +439,22 @@ export function DesignCanvas({
             >
               <Background variant={BackgroundVariant.Dots} gap={GRID * 2} size={1.2} />
               <Controls showInteractive={false} fitViewOptions={fit} />
-              <MiniMap pannable zoomable className="!bg-card max-lg:!hidden" />
+              <MiniMap<PartNodeType>
+                pannable
+                zoomable
+                nodeColor={(node) => `var(--kind-${node.data.part.kind})`}
+                className="overflow-hidden rounded-lg border max-lg:!hidden"
+              />
               <ViewportPortal>
+                <svg className={cn('tethers', shading && 'opacity-30')}>
+                  {ties.map((t) => (
+                    <g key={t.id}>
+                      <title>{t.label}</title>
+                      <line x1={t.from.x} y1={t.from.y} x2={t.to.x} y2={t.to.y} />
+                      <circle cx={t.to.x} cy={t.to.y} r={8} />
+                    </g>
+                  ))}
+                </svg>
                 {junctions.map((j) => (
                   <div
                     key={`${j.x},${j.y},${j.net}`}

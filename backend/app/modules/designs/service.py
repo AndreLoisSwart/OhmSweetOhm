@@ -9,7 +9,7 @@ from app.core.errors import ConflictError, NotFoundError
 from app.modules.attachments import storage
 from app.modules.attachments.models import Attachment
 from app.modules.checks.service import run_checks
-from app.modules.designs import build_order, revisions, suggest
+from app.modules.designs import build_order, near, revisions, suggest
 from app.modules.designs.models import Design, Placement, Wire, WireColor
 from app.modules.designs.nets import compute_nets
 from app.modules.designs.schemas import (
@@ -112,6 +112,7 @@ def detail(design: Design) -> DesignDetail:
         ],
         parts=[CanvasPart.model_validate(p) for p in parts_used.values()],
         nets=[NetOut(name=n.name, pins=[p.key for p in n.pins]) for n in compute_nets(design)],
+        near_suggestions=near.suggestions(design),
     )
 
 
@@ -262,6 +263,13 @@ def update_placement(
     for axis in ("x", "y"):
         if axis in changes:
             changes[axis] = _snap(changes[axis])
+    if "near" in changes:
+        del changes["near"]
+        # From `data`, not `changes`: that leaves out holes when it wasn't given.
+        if data.near is None:
+            near.clear_near(placement)
+        else:
+            near.set_near(placement, *_resolve(design, data.near.pin), data.near.holes)
     for field, value in changes.items():
         setattr(placement, field, value)
     _touch(design)
@@ -275,6 +283,7 @@ def remove_placement(
     design = get_design(session, design_id)
     revisions.before_change(session, design, claude)
     placement = _get_placement(design, placement_id)
+    near.forget(design, {placement_id})
     # Its wires go with it.
     design.wires = [
         w for w in design.wires if placement_id not in (w.a_placement_id, w.b_placement_id)
@@ -307,6 +316,7 @@ def remove_items(
         for w in design.wires
         if w.id not in wire_ids and not {w.a_placement_id, w.b_placement_id} & gone
     ]
+    near.forget(design, gone)
     for placement in [p for p in design.placements if p.id in gone]:
         design.placements.remove(placement)
     _touch(design)

@@ -106,9 +106,32 @@ class Placement(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     # Build order: parts sharing a number are one step; null is not ordered.
     build_step: Mapped[int | None]
+    # Keep close: on a board, within near_holes holes of this pin of another placement
+    # (docs/data-model.md). Cleared when that part or pin goes.
+    near_placement_id: Mapped[int | None] = mapped_column(
+        ForeignKey("placements.id", ondelete="SET NULL")
+    )
+    near_pin_id: Mapped[int | None] = mapped_column(ForeignKey("pins.id", ondelete="SET NULL"))
+    near_holes: Mapped[int | None]
 
     design: Mapped[Design] = relationship(back_populates="placements")
     part: Mapped[Part] = relationship(lazy="selectin")
+    near_placement: Mapped["Placement | None"] = relationship(
+        foreign_keys=[near_placement_id], remote_side=[id]
+    )
+    near_pin: Mapped[Pin | None] = relationship(foreign_keys=[near_pin_id])
+
+    @property
+    def near(self) -> dict | None:
+        """The keep close link, as `ref.PIN`; None without a pin to measure from."""
+        if self.near_placement is None or self.near_pin is None:
+            return None
+        return {
+            "pin": f"{self.near_placement.ref}.{self.near_pin.name}",
+            "placement_id": self.near_placement.id,
+            "pin_id": self.near_pin.id,
+            "holes": self.near_holes,
+        }
 
 
 class Wire(Base):

@@ -9,6 +9,19 @@
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <title>Ohm Sweet Ohm</title>
+    <!-- The theme before the first paint; src/lib/theme.ts takes over from here. -->
+    <script>
+      ;(function () {
+        var theme = 'auto'
+        try {
+          theme = localStorage.getItem('ohm.theme') || theme
+        } catch (e) {}
+        var root = document.documentElement
+        root.dataset.theme = theme
+        if (theme !== 'auto' || matchMedia('(prefers-color-scheme: dark)').matches)
+          root.classList.add('dark')
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

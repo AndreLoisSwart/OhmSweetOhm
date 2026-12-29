@@ -40,7 +40,7 @@ These are the same as Shelf-help's:
 | `update_design(design_id, name?, shelf_project_id?, firmware_repo?, tag_ids?, archived?)` | Rename, link to Shelf-help or the firmware repo (step 13; an empty string clears it), set tags, or archive (no revision) |
 | `append_design_description(design_id, text)` | Add to the description |
 | `add_parts(design_id, parts: [{part_id, ref?, x?, y?, rotation?, note?}])` | Place one or more parts. Without a ref one is made from the part's name; without a position the part goes to the right of the others |
-| `update_placement(design_id, ref, new_ref?, x?, y?, rotation?, note?, build_step?)` | Move, rename, annotate or give a build step |
+| `update_placement(design_id, ref, new_ref?, x?, y?, rotation?, note?, build_step?, near?, near_holes?)` | Move, rename, annotate, give a build step, or keep it close to another part's pin (`near: "esp.5V"`, `""` stops; 5 holes unless given). `get_design` lists `near_suggestions`; Claude also looks for them in the notes, and sets the ones the user agrees to |
 | `set_build_order(design_id, steps: {ref: step})` | Set several parts' build steps at once (one revision). Parts sharing a number are one step; 0 takes a part out of the order. Parts not named keep theirs |
 | `suggest_build_order(design_id)` | A proposed build order, `{steps: {ref: step}}` (rules in data-model.md). Read-only: Claude shows it and sets the agreed order with `set_build_order` |
 | `remove_placements(design_id, refs: [...])` | Remove parts and their wires (one revision first) |

@@ -7,6 +7,7 @@
 import type { CanvasPart } from './canvasPart';
 import type { CheckSummary } from './checkSummary';
 import type { DesignChecks } from './designChecks';
+import type { NearSuggestion } from './nearSuggestion';
 import type { NetOut } from './netOut';
 import type { PlacementOut } from './placementOut';
 import type { TagRef } from './tagRef';
@@ -28,5 +29,6 @@ export interface DesignDetail {
   wires: WireOut[];
   parts: CanvasPart[];
   nets: NetOut[];
+  near_suggestions: NearSuggestion[];
   checks: DesignChecks;
 }

@@ -47,6 +47,27 @@ describe('layoutCard', () => {
     expect(at(layout, 'EN').y).toBe(at(layout, 'GPIO23').y)
   })
 
+  it('wraps a long name to two lines instead of widening the card for it', () => {
+    const pins = BME280.pins.slice(0, 1)
+    const long = layoutCard({ name: 'Ceramic capacitor 100nF (pet copy)', pins }, 0)
+    expect(long.nameLines).toEqual(['Ceramic capacitor', '100nF (pet copy)'])
+    expect(long.width).toBe(140)
+    const short = layoutCard({ name: 'Resistor', pins }, 0)
+    expect(short.nameLines).toEqual(['Resistor'])
+    expect(short.width).toBeLessThan(140)
+  })
+
+  it('widens a little for a longer name, then cuts it', () => {
+    const pins = BME280.pins.slice(0, 1)
+    const wider = layoutCard({ name: 'Fuse T1.25A slow-blow (square, 2-pin) (pet copy)', pins }, 0)
+    expect(wider.width).toBeGreaterThan(140)
+    expect(wider.nameLines.join(' ')).toBe('Fuse T1.25A slow-blow (square, 2-pin) (pet copy)')
+    const cut = layoutCard({ name: 'x'.repeat(30) + ' ' + 'long words '.repeat(12), pins }, 0)
+    expect(cut.width).toBe(200)
+    expect(cut.nameLines).toHaveLength(2)
+    expect(cut.nameLines[1]).toMatch(/…$/)
+  })
+
   it('keeps the physical pin order when rotated (labels stay upright)', () => {
     // Turned clockwise, the left header (EN at the top) runs along the top, EN at the right.
     const layout = layoutCard(ESP32_DEVKIT_V1, 90)

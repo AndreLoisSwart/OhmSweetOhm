@@ -13,7 +13,14 @@ from app.modules.layouts import build_order
 from app.modules.layouts import checks as layout_checks
 from app.modules.layouts.board import connector_cells, label
 from app.modules.layouts.build_order import BuildStep, StepKind
-from app.modules.layouts.models import BoardType, ConnectorType, JumperSide, Layout, Mount
+from app.modules.layouts.models import (
+    BoardType,
+    ConnectorType,
+    JumperSide,
+    Layout,
+    LayoutPart,
+    Mount,
+)
 from app.modules.parts.models import PinKind
 
 # Extra wire per jumper for its two legs through the board (top jumpers).
@@ -73,6 +80,8 @@ class SheetPart:
     rotation: int
     mount: str
     on_board: bool
+    # Kept close to this pin of a part that is off the board too: it's fitted there.
+    fit_at: str | None = None
 
 
 @dataclass
@@ -129,6 +138,12 @@ def _header_rows(lp) -> list[int]:
     for p in pins:
         rows[key(p)] = rows.get(key(p), 0) + 1
     return sorted(rows.values(), reverse=True)
+
+
+def _fit_at(lp: LayoutPart, off_board: set[int]) -> str | None:
+    link = lp.placement.near
+    both_off = link and not lp.on_board and link["placement_id"] in off_board
+    return link["pin"] if both_off else None
 
 
 def _order_of_work(steps: list[BuildStep]) -> list[str]:
@@ -219,6 +234,7 @@ def build(layout: Layout) -> Sheet:
     for step in order.steps:
         for ref in step.parts:
             fitted.setdefault(ref, len(fitted))
+    off_board = {lp.placement_id for lp in layout.parts if not lp.on_board}
     parts = [
         SheetPart(
             ref=lp.placement.ref,
@@ -227,6 +243,7 @@ def build(layout: Layout) -> Sheet:
             rotation=lp.rotation,
             mount=lp.mount.value,
             on_board=lp.on_board,
+            fit_at=_fit_at(lp, off_board),
         )
         for lp in sorted(
             layout.parts,
@@ -359,7 +376,13 @@ def as_text(sheet: Sheet) -> str:
     out += [
         "- [ ] "
         + f"{p.ref} ({p.part}): "
-        + (f"pin 1 at {p.at}, turned {p.rotation}°, {p.mount}" if p.on_board else "off the board")
+        + (
+            f"pin 1 at {p.at}, turned {p.rotation}°, {p.mount}"
+            if p.on_board
+            else f"off the board, fit at the module by {p.fit_at}"
+            if p.fit_at
+            else "off the board"
+        )
         for p in sheet.parts
     ]
     out.append("")

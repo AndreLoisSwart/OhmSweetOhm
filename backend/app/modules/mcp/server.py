@@ -29,11 +29,15 @@ from app.modules.checks.service import run_checks
 from app.modules.designs import revisions as revisions_service
 from app.modules.designs import service as designs
 from app.modules.designs.models import Design, WireColor
+from app.modules.designs.near import DEFAULT_HOLES
 from app.modules.designs.schemas import (
     BuildOrder,
     DesignCreate,
     DesignSummary,
     DesignUpdate,
+    NearHoles,
+    NearIn,
+    NearSuggestion,
     NetOut,
     PartStep,
     PinRef,
@@ -109,6 +113,11 @@ designs carry Shelf-help ids (shelf_item_id, shelf_project_id).
   agree it with the user, then set_build_order. It's the order for testing: a protoboard
   is soldered in its own order (get_layout build_steps, worked out from the layout), and
   the design's order says only what to plug in when.
+- Keep close (near): a part that must sit by another part's pin, usually a decoupling
+  capacitor by a supply pin. Look for them in near_suggestions, and in the notes of the
+  design, its placements and its parts ("100 nF close to VIN"); tell the user which pin
+  and why, then set the ones they agree to with update_placement near. On a board it's
+  measured in holes from that pin, and too_far in check_layout is a warning, not a block.
 - To simulate a design, use get_wokwi_export: save diagram.json and wokwi.toml next to
   platformio.ini. A part with no wokwi_type is left out; if Wokwi has that part, set
   wokwi_type (and wokwi_name on pins Wokwi names differently) with update_part.
@@ -205,6 +214,9 @@ class PlacedPart(BaseModel):
     note: str
     # Build order: parts sharing a number are one step; null is not ordered.
     build_step: int | None
+    # Keep close: on a board, within near_holes holes of this pin (`esp.5V`).
+    near: str | None
+    near_holes: int | None
 
 
 class WireView(BaseModel):
@@ -229,6 +241,8 @@ class DesignView(BaseModel):
     parts: list[PlacedPart]
     wires: list[WireView]
     nets: list[NetOut]
+    # Parts that look like decoupling capacitors, and the pin each belongs near.
+    near_suggestions: list[NearSuggestion]
     check_summary: CheckSummary
 
 
@@ -303,11 +317,14 @@ def _view(design: Design) -> DesignView:
                 rotation=p.rotation,
                 note=p.note,
                 build_step=p.build_step,
+                near=p.near.pin if p.near else None,
+                near_holes=p.near.holes if p.near else None,
             )
             for p in detail.placements
         ],
         wires=[WireView(a=w.a, b=w.b, color=w.color, label=w.label) for w in detail.wires],
         nets=detail.nets,
+        near_suggestions=detail.near_suggestions,
         check_summary=detail.check_summary,
     )
 
@@ -352,6 +369,7 @@ def _placement_summary(
     rotated: bool,
     noted: bool,
     stepped: bool = False,
+    kept_close: bool = False,
 ) -> str:
     """e.g. "Moved and rotated esp", "Renamed bme to sensor", "Moved bme (now sensor)"."""
     verbs = [v for v, done in (("moved", moved), ("rotated", rotated)) if done]
@@ -359,6 +377,8 @@ def _placement_summary(
         verbs.append("changed the note of")
     if stepped:
         verbs.append("set the build step of")
+    if kept_close:
+        verbs.append("changed what to keep close to for")
     if not verbs:
         return f"Renamed {ref} to {new_ref}" if new_ref else f"Changed {ref}"
     text = " and ".join([", ".join(verbs[:-1]), verbs[-1]] if len(verbs) > 1 else verbs)
@@ -682,10 +702,14 @@ def build_server(open_session: SessionOpener) -> MCPServer:
         rotation: Rotation | None = None,
         note: str | None = None,
         build_step: Annotated[int, Field(ge=0, le=999)] | None = None,
+        near: str | None = None,
+        near_holes: NearHoles | None = None,
     ) -> DesignView:
         """Moves, rotates, renames or annotates a placed part, found by its ref, or sets
         its build step (parts sharing a number are one step; 0 takes it out of the
-        order)."""
+        order). near keeps it close to another part's pin (`esp.5V`; "" stops), within
+        near_holes holes on a board (5 unless given): check_layout warns when it's
+        further."""
         with open_session() as session:
             design = designs.get_design(session, design_id)
             placement = designs.placement_by_ref(design, ref)
@@ -696,10 +720,18 @@ def build_server(open_session: SessionOpener) -> MCPServer:
                 rotated=rotation is not None,
                 noted=note is not None,
                 stepped=build_step is not None,
+                kept_close=near is not None or near_holes is not None,
             )
             data = PlacementUpdate(**_set(ref=new_ref, x=x, y=y, rotation=rotation, note=note))
             if build_step is not None:
                 data.build_step = build_step or None
+            if near is not None or near_holes is not None:
+                now = placement.near
+                pin = near if near is not None else now and now["pin"]
+                if pin is None:
+                    raise ConflictError(f"{placement.ref} isn't kept close to anything: give near")
+                holes = near_holes or (now["holes"] if now else DEFAULT_HOLES)
+                data.near = NearIn(pin=pin, holes=holes) if pin.strip() else None
             return _view(
                 designs.update_placement(session, design.id, placement.id, data, claude=summary)
             )

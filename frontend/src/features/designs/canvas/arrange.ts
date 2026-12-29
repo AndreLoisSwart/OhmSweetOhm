@@ -13,12 +13,14 @@
 // - A part with only supply and ground wires (a decoupling capacitor) sits beside its host:
 //   a part in the same build step first, then the one it is wired to most, then the one
 //   sharing most of its nets.
+// - A part kept close to another's pin (near.ts) sits beside that part, on that pin's side.
 // - Parts with nothing to hang off go in a row below; build step breaks every tie.
 // - Every card keeps a clearance on all sides; boards keep a wider one. Extra room can be
 //   asked for on a card's sides (the build sheet's stub labels), on those sides alone.
 import type { DesignDetail, PinSide, PlacementOut } from '@/api/generated/model'
 import { type CardLayout, GRID, layoutCard, type Rotation } from '@/features/parts/card/layout'
 import { netPower, netsByPin, partsById, pinName } from './model'
+import { pinsOnNet } from './near'
 import type { Rect } from './routing'
 
 export interface Arranged {
@@ -225,6 +227,13 @@ export function arrange(
     shapeByPower || !wires.some((w) => !w.power) ? wires : wires.filter((w) => !w.power)
   const shaped = new Set(shaping.flatMap((w) => [w.a, w.b]))
 
+  // Keep close: each such part's host, where both are being arranged.
+  const nearOf = new Map(
+    moving.flatMap((p) =>
+      p.near && ids.has(p.near.placement_id) ? [[p.id, p.near.placement_id] as const] : [],
+    ),
+  )
+
   const neighbours = new Map<number, Map<number, number>>()
   for (const w of shaping)
     for (const [from, to] of [
@@ -235,6 +244,16 @@ export function arrange(
       counts.set(to, (counts.get(to) ?? 0) + 1)
       neighbours.set(from, counts)
     }
+  // A kept-close part with signal wires stays in its host's cluster.
+  for (const [id, host] of nearOf)
+    if (shaped.has(id) && shaped.has(host))
+      for (const [from, to] of [
+        [id, host],
+        [host, id],
+      ]) {
+        const counts = neighbours.get(from)!
+        if (!counts.has(to)) counts.set(to, 0)
+      }
   const degree = (id: number) =>
     [...(neighbours.get(id)?.values() ?? [])].reduce((a, b) => a + b, 0)
   const between = (x: number, y: number) =>
@@ -249,6 +268,8 @@ export function arrange(
     )
 
   const linkOf = (parent: number, child: number): Link => {
+    if (nearOf.get(child) === parent)
+      return { mine: [pinName(byId.get(child)!.near!.pin)], theirs: pinsOnNet(design, child) }
     const pick = (list: Wire[]) => ({
       mine: list.map((w) => (w.a === parent ? w.aPin : w.bPin)),
       theirs: list.map((w) => (w.a === parent ? w.bPin : w.aPin)),
@@ -270,7 +291,13 @@ export function arrange(
   // Hosts for parts with only supply and ground wires.
   const hostOf = new Map<number, number>()
   for (const p of moving) {
-    if (shaped.has(p.id) || !wired.has(p.id)) continue
+    if (shaped.has(p.id)) continue
+    const near = nearOf.get(p.id)
+    if (near !== undefined) {
+      hostOf.set(p.id, near)
+      continue
+    }
+    if (!wired.has(p.id)) continue
     const nets = new Set(netsOfPart(p).values())
     let best: { id: number; score: number[] } | null = null
     for (const h of moving) {
@@ -348,29 +375,44 @@ export function arrange(
 
     // A tree: each part hangs off its neighbour one step nearer the anchor that it shares
     // most wires with; hosted parts hang off their hosts.
-    const depth = new Map([[anchor, 0]])
-    const queue = [anchor]
-    while (queue.length) {
-      const id = queue.shift()!
-      for (const n of [...(neighbours.get(id)?.keys() ?? [])].sort(anchorFirst))
-        if (!depth.has(n)) {
+    // Kept-close parts are reached through their host alone, unless that leaves some out
+    // (the host itself being reached only through one).
+    const reach = (viaHost: boolean) => {
+      const depth = new Map([[anchor, 0]])
+      const queue = [anchor]
+      while (queue.length) {
+        const id = queue.shift()!
+        for (const n of [...(neighbours.get(id)?.keys() ?? [])].sort(anchorFirst)) {
+          const host = nearOf.get(n)
+          if (depth.has(n) || (viaHost && host !== undefined && shaped.has(host) && host !== id))
+            continue
           depth.set(n, depth.get(id)! + 1)
           queue.push(n)
         }
+      }
+      return depth
     }
+    const strict = reach(true)
+    const depth = strict.size === members.length ? strict : reach(false)
     const children = new Map<number, number[]>()
     const adopt = (parent: number, child: number) =>
       children.set(parent, [...(children.get(parent) ?? []), child])
     for (const id of members.slice(1)) {
       const parent = [...(neighbours.get(id) ?? [])]
         .filter(([n]) => depth.get(n) === depth.get(id)! - 1)
-        .sort(([a, ca], [b, cb]) => cb - ca || anchorFirst(a, b))[0][0]
+        .sort(
+          ([a, ca], [b, cb]) =>
+            Number(b === nearOf.get(id)) - Number(a === nearOf.get(id)) ||
+            cb - ca ||
+            anchorFirst(a, b),
+        )[0][0]
       adopt(parent, id)
     }
     for (const [child, host] of [...hostOf].sort(([a], [b]) =>
       byStepAndRef(byId.get(a)!, byId.get(b)!),
     ))
-      if (depth.has(host)) adopt(host, child)
+      // The host may hang off another itself.
+      if (depth.has(host) || hostOf.has(host)) adopt(host, child)
 
     const order = [anchor]
     for (let i = 0; i < order.length; i++) {
@@ -550,7 +592,15 @@ export function arrange(
   })
 
   // The rest in rows below.
-  const rest = moving.filter((p) => !spots.has(p.id))
+  const rest: PlacementOut[] = []
+  // Each followed by what's kept close to it.
+  const park = (p: PlacementOut) => {
+    if (spots.has(p.id) || rest.includes(p)) return
+    rest.push(p)
+    for (const other of moving) if (nearOf.get(other.id) === p.id) park(other)
+  }
+  for (const p of moving) if (!spots.has(nearOf.get(p.id) ?? -1) && !nearOf.has(p.id)) park(p)
+  moving.forEach(park)
   if (rest.length) {
     const placed = placedBodies()
     const start = placed.length

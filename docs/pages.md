@@ -19,7 +19,7 @@
 | `/designs/:id/layouts/:layoutId/print` | Build sheet | Two A4 pages to print (copper side, then component side), outside the app's frame (step 19; see Layout page below) |
 | `/parts` | Parts | The library: search, filter by kind and tag, an "Unverified" filter. Rows show name, kind, logic voltage, pin count and the unverified badge. **New part** opens a dialog (name, kind, logic voltage) and goes to the new part's page, as Shelf-help's New item does. **Starter parts** lists the 21 starter modules, ticks the ones already in the library, and adds the rest (unverified), then shows the Unverified filter |
 | `/parts/:id` | Part | Fields (kind, voltages, I2C addresses, datasheet, Shelf-help item id, Wokwi type; for boards also platform and PlatformIO board), libraries (under the description: each spec, for all boards or one platform, added and removed in place), the pin editor (each pin's roles, flags, tie, code name and Wokwi name behind its details button), the footprint editor (step 14: holes and outline in mm, Generate from sides, a preview on a 2.54 mm grid), notes (markdown), attachments (datasheets, pinout images), "Used in" designs, and "Mark verified" |
-| `/settings` | Settings | Claude (MCP): the token (hidden until shown; copy; make a new one), and the Claude Code command and Claude Desktop config for the add-on's host port 8097. Tag management |
+| `/settings` | Settings | **Appearance:** the theme, each shown as a small designer in its own colours (this browser only). Claude (MCP): the token (hidden until shown; copy; make a new one), and the Claude Code command and Claude Desktop config for the add-on's host port 8097. Tag management |
 
 ## Design page
 
@@ -41,7 +41,7 @@ The design page has four areas around the canvas:
 
 - **Library panel:** search the parts and drag one onto the canvas. It is placed with an automatic `ref` (`bme`, then `bme2`), which can be renamed.
 - **Canvas** (React Flow):
-  - **Parts:** each placed part is a card showing its `ref`, part name and pin headers on the sides given by the pin data, in header order. Pins are coloured by kind (power, ground, I2C, SPI…), labelled with their name, and show a small mark for flags (input-only, strapping, flash).
+  - **Parts:** each placed part is a card showing its `ref`, part name and pin headers on the sides given by the pin data, in header order. The part's kind colours its top edge and header (the same colour as its dot in the library and its box on the minimap). Its name wraps to two lines, so a long name doesn't make a wide card. Pins are coloured by kind (power, ground, I2C, SPI…), labelled with their name, and show a small mark for flags (input-only, strapping, flash).
   - **Wiring:** drag from one pin to another to make a wire. It gets the default colour for its pin kinds, which you can change in the Inspector. A pin always starts a new wire, even one that already has wires.
   - **Moving a wire's end** (`canvas/grab.ts`): the stretch of a wire next to each pin (30 px, starting 8 px out so the pin stays free) is a grab zone. Hovering it lights it and shows a grab cursor; dragging it moves that end to the pin it's dropped on (within 16 px), keeping the wire's id, colour and label, as one undo step. Dropped on empty canvas, back on its own pin, on its other end's pin, or onto a pair already wired, it snaps back; Esc cancels. Pressing without dragging selects the wire, so a wire can be selected and deleted from next to its pin. Where wires share a pin they run together at first: each wire's zone starts where it leaves the others, so you pick a wire by its branch. If they only part more than 40 px out, the latest of them gets the zone by the pin and the others are grabbed at their other end. A zone never passes the wire's middle.
   - **Highlighting:** hovering a pin highlights its whole net. While dragging a wire, pins that would trigger an error check are dimmed.
@@ -58,8 +58,15 @@ The design page has four areas around the canvas:
 **As built in steps 4 to 7:**
 - **Saving:** every change is sent straight away and the server answers with the whole design (placements, wires as `ref.PIN`, the parts used, computed nets); the canvas redraws from that answer. React Flow keeps only what is in flight: positions while dragging and the selection. A refused change shows a toast and the canvas stays as the server has it.
 - **Library:** on a desktop, a column on the left; drag a part onto the canvas to place it where it's dropped. On a tablet, a **Parts** button opens it over the canvas, and **+** on a part adds it near the middle of the view, beside (not on top of) the parts already there.
-- **Closing the side panels** (2026-11-24): on a desktop, a button at the canvas's top left hides and shows the library, and one at its top right the Inspector; each sits at the panel's edge and moves with it, so the canvas can take the whole width. Drag the Inspector's left edge (or focus it and use the arrow keys) to make it 240–560 px wide. Both choices and the width are remembered in the browser, for every design.
+- **Shared frame** (2026-12-29, `designs/designer-frame.tsx`): the schematic and the board layouts use the same top bar, side panels and canvas panel, drawn as rounded panels with a gap between them (edge to edge on a phone).
+  - **Top bar:** back, the view switcher at a fixed width, then the design's name; on the right the tools in groups, ending in Trace through and Build order, Undo and Redo, and ⋯. What both views have is at the same place in both, so changing view moves nothing.
+  - **Side panels:** a button at the canvas's top left hides and shows the library (or tray), and one at its top right the Inspector. Drag a panel's inner edge (or focus it and use the arrow keys) to resize it: 200–440 px on the left, 240–560 px on the right, and never more than 28% and 38% of the row, so the canvas keeps some room. What's open and how wide is remembered in the browser, for the schematic and the layouts separately.
+  - **Text wraps** to the panel's width: nothing in a panel is cut off or scrolls sideways. A pin's row has its name and net, with "feeds …" or "from …" on the line below.
 - **Inspector:** on a desktop, a column on the right. Below desktop width it is a sheet over the bottom of the canvas that opens when a part or wire is selected or a pin is tapped (and from the ⓘ button for the design itself). A part shows its ref (editable), part, Rotate and Remove, a note and its pins with the net each is on. A wire shows its two ends, colour swatches, a label and Remove wire. Nothing selected: description, tags, Shelf-help project id, firmware repo (step 13: a path or URL, with a link for a URL), the nets, files, **Archive design** (or Unarchive, with a note that it's hidden from the list) and Delete design.
+- **Quick look** (2026-12-29, `parts/quick-look.tsx`), on the schematic and the board: the eye beside a part's name in the Inspector, or **Space** with a part selected, opens the part's settings in a window over the page. It has the part page's own sections on tabs (Details, Pins, Footprint, Notes and files), so both edit the same way.
+  - It changes the library's part, and says so at the top, naming the other designs that use it. The design's undo doesn't cover it. Fields save themselves; pins and footprint have their Save button, a dot on the tab while unsaved, and closing with unsaved changes asks first.
+  - Esc in a field reverts the field; Esc again closes the window. The canvas's own keys are off while it's open.
+  - **Part page** in its corner opens the full page (which also has Used in, Copy and Delete).
 - **The app sidebar** is hidden on the design page below desktop width, to give the canvas the room; the header's back arrow goes to Designs.
 - **Trace through** (toolbar toggle, remembered per browser): a highlighted net carries on through series parts (data-model.md) to the nets beyond, the whole chain (`canvas/trace.ts`). The net itself stays at full strength; the nets beyond get a fainter pin highlight and dashed wire halo, and each series part passed through a soft ring. The trace stops on reaching a supply or ground net (any ground, power out or power in pin), which only gets a "→ GND" tag on the series part's pin rather than lighting the whole rail, and at any part that isn't series. The Inspector lists the pinned net's path, one hop per line ("→ through r_top → esp.GPIO1 (…)"). Display only: nets and checks are unchanged.
 - **Highlighting:** hovering a pin or wire highlights its net on the canvas; tapping a pin pins the highlight and shows the net in the Inspector. The Inspector shows only pinned nets, never hovered ones: content appearing on hover moved the Remove button out from under the pointer mid-click.
@@ -81,6 +88,10 @@ The design page has four areas around the canvas:
   - **Numbering:** the bar's **Number parts** shows every part and lets you click them in build order: each click starts the next step, Shift-click adds the part to the step just made. **Suggest** sets the suggested order, **Clear** takes every part out of the order, **Done** goes back to stepping. Each change is saved, and is one undo step.
   - With no part ordered yet, the bar says so and offers Number parts and Suggest.
   - Logic in `canvas/build-order.ts`; the state is `use-build-order.ts` and the bar `build-order-bar.tsx`.
+- **Keep close** (2026-12-29, rules in data-model.md; `canvas/near.ts`): for a capacitor that must sit by a supply pin.
+  - **Prompt:** when a wire you add makes a capacitor's two pins go to the same part, a small bar at the top of the canvas asks "Keep c1 close to esp.5V?", with **Keep close** and **Not now**. It asks once; the Inspector goes on offering it.
+  - **Inspector:** any part's **Keep close to** picks a pin (the ones it's wired to first) and how many holes away at most.
+  - **On the canvas:** a dotted tether runs from the part to a ring on the pin. Dragging the other part takes it along, in one undo step, and Arrange puts it beside that part, on that pin's side.
 - **Arrange** (step 25, 2026-12-01): the header's Arrange button lays the parts out round the board, as one undo step (one `PUT /layout`). With two or more parts selected it arranges only those, round their own anchor, keeping clear of the rest. Rules (`canvas/arrange.ts`, pure and tested):
   - The **anchor** (the board with the most signal wires; else the busiest part) stays where it is, as it is.
   - **Supply and ground wires don't shape the layout**; only signal wires do (unless a design has nothing else).
@@ -117,7 +128,7 @@ A board layout of a design, from the view switcher in the design header: `Schema
 - On the schematic, an amber dot marks that some layout needs attention.
 - New layout asks for the board (stripboard, breadboard pattern or perfboard), its size (strips × holes, blank for the usual 24 × 37, 14 × 62 or 24 × 30; a breadboard pattern always has 14 rows), the hole spacing of a stripboard or perfboard (2.54 mm standard, 2.0, 1.27, or another 1–10 mm, with a note that 2.54 mm modules won't fit a finer board), for a perfboard **Copper on both sides** (plated through, step 28), a name and, optionally, the Shelf-help item of the board it's built on, then opens it.
 
-**The page uses the design page's shell:**
+**The page uses the design page's frame** (Shared frame, above)**:**
 - left: the parts tray;
 - centre: the board;
 - right: the Inspector;
@@ -129,7 +140,9 @@ Below 1280 px wide (the board needs the room) the tray and Inspector become over
 - **Labels:** strips lettered down the side, holes numbered along the top.
 - **Copper:** tinted by the net it carries (ground dark, supplies red, other nets from a palette). Copper that joins pins the design keeps apart, unwired pins included, is hatched red. On the component side the copper is faint; turned over (the button, or F) it's solid and mirrored left to right, with labels staying on their holes.
 - **Cuts:** a ring at a hole, or a bar between holes.
+- **The board itself** is in the theme's board colour (dark brown, solder mask green, blue or black) with its cut edge below; a perfboard's pads are round.
 - **Bottom links:** grey, or their colour if insulated.
+- **Jumpers and bottom links** (2026-12-29, `board/jumper-line.ts`) show where they join: a solder dot at each hole they join, and a gap round any pin or other jumper's end they only pass (a row of connector pins too close to break between is crossed by a thin dotted line). A bare bottom link on a stripboard or breadboard pattern joins every hole along it, so it has a dot at each. Their light edge keeps black ones readable. In a traced path the halo carries on through the gaps. The printed drawings still have plain lines.
 - **Traces** (perfboard): wide copper bands from pad to pad, tinted by net like the pads and hatched red when they short; solid on the side they're on (turned over for bottom traces), faint from the other. A double-sided board's top traces have a dashed centre line.
 - **Parts:**
   - each pin a dot in its net's colour (a tooltip gives the pin, hole and net);
@@ -141,6 +154,7 @@ Below 1280 px wide (the board needs the room) the tray and Inspector become over
   - **Pin names** (`board/connector-labels.ts`) show beside the selected or hovered connector: the pin alone (`GPIO21`) when the whole connector goes to one part, else with its part (`esp.GPIO21`). They sit in front of the housing, or behind it when the board's edge leaves no room, and are turned when the pins run along a strip. The header's tag button keeps them on for every connector (remembered in this browser).
   - **Inspector and board together:** pointing at a row in a connector's pin list rings that pin on the board; clicking its number, or its picker, keeps it ringed. Clicking a pin on the board marks its row.
 - **The ratsnest:** dashed lines in the net's colour, from the API's `links`.
+- **Keep close** (`board/near.ts`): while a part with a link is dragged, about to be put down or selected, a dashed ring shows how far from the pin it may be, with the distance now ("c1 → esp.5V: 3.2 of 5 holes"); amber when outside. Dragging the part with the pin shows the rings round its pins. The checks bar warns while a part is too far.
 - **Build order** (step 29): the header's **Build order** button, or **B**, opens a bar over the bottom of the board: ⏮ *4/12 Traces: GND* ⏭, a menu to jump to any step, what the step brings (refs, or "22 traces"), ← and → (or the skip buttons) to move, the **Ghost later steps** switch (shared with the schematic and remembered in this browser), and Exit (or Esc, or B). Above it, a line says what to do. The order is the board's own, for soldering and then plugging in (data-model.md); there's nothing to number.
   - Everything soldered so far shows as it is in **Check the copper**; a module, or an off-board part's connector, lights up again in the step that plugs it in.
   - The current step's parts, jumpers, traces and connectors are drawn as they are; earlier steps are greyed; later ones are hidden, or ghosted with the switch. Cuts and copper are always drawn.
@@ -178,7 +192,7 @@ The board stays fitted to its space until you pan (drag empty board) or zoom (wh
 - **The middle button** pans with any tool; the left button pans the empty board with Select.
 
 **The parts tray:**
-- **Not placed yet:** each part has Place and Off board. A part without a footprint links to its part page instead, or can be kept off the board.
+- **Not placed yet:** each part has Place and Off board. A part without a footprint has **add one** instead, which opens quick look on its footprint, or can be kept off the board.
 - **On the board:** each part with its first pin's hole.
 - **Off the board:** each part with the pins that still need a connector, in the part's own pin order, and **Add a N-pin connector**. That opens the connector tool with those pins assigned in that order (a straight cable), ready to click where pin 1 goes.
 
@@ -212,6 +226,7 @@ Build step 2 (2026-11-07): a throwaway page at `/spike` (`frontend/src/features/
 
 **Recommended approach**
 - **Cards lay out from the pin data alone.** `layoutCard(part, rotation)` gives the card's size and each handle's position. Cards and handles are absolutely positioned in px, so nothing depends on the browser's text measurement and the server can compute the same layout (for Claude's automatic positions, phase 2 export). The stored `Part.width/height` is dropped as a result (see `data-model.md`).
+- **Card width** (2026-12-29): set by the pins, and at least 140 px (less for a short name). A name too long for two lines widens it to 200 px at most, then ends in an ellipsis; the tooltip has it whole. Two lines still fit the 40 px header, so no pin moved up or down.
 - **Grid and pitch:** 10 px grid, 20 px pin pitch (two grid steps), 40 px header. Placements snap to the grid, and every handle and card edge lands on it at every rotation (tested), so straight wires between facing pins are truly straight.
 - **Pin density:** 11 px monospace labels at 20 px pitch keep the 30-pin ESP32 readable at 1× (a 200 × 360 px card). Fit-to-view is capped at 1.25×. Marks only for input-only (I), strapping (S) and flash (F), as small amber letters after the name; kind, functions, voltage and all flags are in the pin's tooltip.
 - **Handles:** one per pin, `type="source"` with `ConnectionMode.Loose`, since any pin can wire to any other. Handle id = pin (use the pin id in the real canvas, not the name, since pins can be renamed). Colour = pin kind group; a lit pin gets an accent ring.
@@ -263,10 +278,13 @@ Shared components (PageHeader, EmptyState, ConfirmDialog, EditableText, Markdown
 
 ## Visual style
 
-- **Theme:** same as Shelf-help: shadcn neutral theme, Geist font, lucide icons, one accent colour, and light and dark modes following the device.
+- **Theme:** as Shelf-help: shadcn components, Geist font, lucide icons and one accent colour.
+  - **Themes** (2026-12-29, `lib/theme.ts`; colours in `index.css`): **Automatic** (default: light, or Graphite when the device is dark), **Graphite and copper**, **Solder mask**, **Blueprint** and **Black and gold**. A named theme is dark whatever the device is set to. Chosen in Settings → Appearance or under **Theme** in either designer's ⋯ menu, for the whole app, and remembered in this browser. `index.html` sets it before the first paint.
+  - A theme sets only the surfaces, text, borders and accent (ten colours). Pins, wires and checks are the same in all of them, except that Black and gold's warnings lean orange, to stand apart from its accent.
   - **Accent:** a different hue from Shelf-help's muted blue (e.g. copper/amber), so the two panels are easy to tell apart.
   - **Icon:** a circuit-board or house-with-a-plug mark; `mdi:home-lightning-bolt` in the HA sidebar.
 - **Pin kinds** have fixed colours: power red, ground black or gray, I2C blue, SPI purple, UART green, analog orange, GPIO neutral.
   - Power pins also show their direction: a supply's output (`power_out`) is a filled red dot with a ring round it, a load's input (`power_in`) a hollow red ring. The same marks are used on the canvas, in the part preview, the pin editor and the Inspector.
-  - These, the wire colours and the check severities are the only other colours.
+  - **Part kinds** have one colour each (`--kind-*`), on cards, in the library and on the minimap.
+  - These, the wire colours, the board's own and the check severities are the only other colours.
   - Wire colours are drawn as real wire colours. They stay readable in dark mode because of an outline.

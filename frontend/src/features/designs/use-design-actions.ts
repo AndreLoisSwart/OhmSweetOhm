@@ -25,6 +25,7 @@ import type {
 } from '@/api/generated/model'
 import { arrange } from './canvas/arrange'
 import { snapshotOf } from './canvas/model'
+import { followersOf } from './canvas/near'
 
 /** How many steps undo remembers in an editing session. */
 const UNDO_DEPTH = 50
@@ -127,7 +128,8 @@ export function useDesignActions(designId: number) {
       arrange: (only?: Set<number>) => {
         const design = current()
         if (!design) return Promise.resolve()
-        const at = arrange(design, only)
+        // What's kept close to a part goes with it.
+        const at = arrange(design, only && new Set([...only, ...followersOf(design, only)]))
         const snapshot = snapshotOf(design)
         snapshot.placements = snapshot.placements.map((p, i) => ({
           ...p,

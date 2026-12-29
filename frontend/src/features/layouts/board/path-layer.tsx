@@ -3,6 +3,8 @@
 // along it. Colours of jumpers and copper vary, so the halo is what reads as one path.
 import type { LayoutDetail } from '@/api/generated/model'
 import { type BoardView, type Cell, holeX, netColor, STEP, stripY } from './geometry'
+import { joinsAlong, obstacles } from './jumper-line'
+import { JumperWire } from './jumper-wire'
 import type { PathResult, Span } from './path'
 
 const HALO = 'oklch(0.84 0.17 85)'
@@ -185,19 +187,14 @@ export function PathLayer({
             // the top, is on the far side of the board: dashed.
             const far = j.side === 'top' ? flipped : false
             return (
-              <line
+              <JumperWire
                 key={`j${j.id}`}
-                {...line(
-                  {
-                    from: { strip: j.a_strip, hole: j.a_hole },
-                    to: { strip: j.b_strip, hole: j.b_hole },
-                  },
-                  view,
-                )}
-                stroke={j.side === 'bottom' && !j.insulated ? BARE_WIRE : j.color}
-                strokeWidth={4}
-                strokeLinecap="round"
-                strokeDasharray={far ? '5 4' : undefined}
+                ends={j}
+                along={joinsAlong(j, layout.board_type)}
+                passes={obstacles(layout)}
+                view={view}
+                color={j.side === 'bottom' && !j.insulated ? BARE_WIRE : `var(--wire-${j.color})`}
+                dashed={far}
               />
             )
           })}

@@ -212,6 +212,7 @@ Then it's compared with the design's nets:
 | `unassigned_connector_pin` | warning | a connector pin carrying nothing |
 | `off_board_unconnected` | warning | an off-board part's connection with no connector pin |
 | `layout_out_of_date` | warning | a part's footprint changed after it was placed |
+| `too_far` | warning | a part further from the pin it is kept close to than its limit (data-model.md, Keep close) |
 | `no_footprint` | error | a part on the board has a pin (not NC) with no hole (added in step 15) |
 | `off_grid` | error | a part's holes aren't on the board's grid (added in step 15) |
 | `connector_off_grid` | error | a connector's pins don't fit the board's hole spacing (added with `pitch_mm`) |

@@ -42,6 +42,7 @@ function PartNodeComponent({ id, data, selected }: NodeProps<PartNodeType>) {
     <PartCard
       title={placement.ref}
       subtitle={part.name}
+      kind={part.kind}
       pins={part.pins}
       rotation={placement.rotation as Rotation}
       selected={selected}
@@ -61,7 +62,7 @@ function PartNodeComponent({ id, data, selected }: NodeProps<PartNodeType>) {
             )}
             {placement.build_step != null && (
               <span
-                className="rounded-full bg-primary px-1.5 text-[10px] leading-4 font-semibold text-primary-foreground tabular-nums"
+                className="rounded-full bg-primary px-1.5 text-[10px] leading-[14px] font-semibold text-primary-foreground tabular-nums"
                 title={`Build step ${placement.build_step}`}
               >
                 {placement.build_step}

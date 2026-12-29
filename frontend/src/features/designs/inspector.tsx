@@ -1,5 +1,5 @@
 import { cn } from 'cn'
-import { Cable, CircuitBoard, ExternalLink, RotateCw, Trash2 } from 'lucide-react'
+import { Cable, CircuitBoard, ExternalLink, Eye, RotateCw, Trash2 } from 'lucide-react'
 import { useContext, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -25,6 +25,7 @@ import { BoardsContext } from './canvas/context'
 import { HighlightContext, usePinnedNet, usePinnedTrace } from './canvas/highlight'
 import { describeNet, netsByPin, powerNote, turned } from './canvas/model'
 import { ArchiveToggle } from './archive-toggle'
+import { NearField } from './near-field'
 import { SuggestWiringDialog } from './suggest-wiring-dialog'
 import { type DesignActions, quietly } from './use-design-actions'
 
@@ -45,7 +46,7 @@ const REF_PATTERN = /^[a-z][a-z0-9_]{0,19}$/i
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="grid gap-1.5">
+    <section className="grid grid-cols-1 gap-1.5">
       <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
       {children}
     </section>
@@ -62,13 +63,29 @@ function parseBuildStep(text: string): { value: number | null } | { error: strin
     : { error: 'A build step is a whole number from 1 to 999, or blank' }
 }
 
+/** Opens the part's settings over the designer. */
+export function QuickLookButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      className="shrink-0"
+      onClick={onClick}
+      aria-label="Quick look at the part's settings"
+      title="Quick look: the part's settings, without leaving the page (Space)"
+    >
+      <Eye />
+    </Button>
+  )
+}
+
 /** A `ref.PIN` that highlights its net when tapped. */
 function PinButton({ pin, net }: { pin: string; net?: NetOut }) {
   const store = useContext(HighlightContext)
   return (
     <button
       type="button"
-      className="rounded px-1 font-mono text-xs hover:bg-muted"
+      className="rounded px-1 text-left font-mono text-xs wrap-anywhere hover:bg-muted"
       onClick={() => store.toggle(net?.pins ?? [pin])}
     >
       {pin}
@@ -84,9 +101,9 @@ function OnBoards({ designId, placementId }: { designId: number; placementId: nu
     <Section title="Board layouts">
       <ul className="grid gap-1 text-sm">
         {boards.map((b) => (
-          <li key={b.layoutId} className="flex items-center gap-2">
-            <CircuitBoard className="size-3.5 shrink-0 text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate">
+          <li key={b.layoutId} className="flex items-start gap-2">
+            <CircuitBoard className="mt-1 size-3.5 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 wrap-break-word">
               {b.layout}
               <span className="text-muted-foreground">
                 {b.at ? ` · ${b.at}` : ' · off the board'}
@@ -94,7 +111,7 @@ function OnBoards({ designId, placementId }: { designId: number; placementId: nu
             </span>
             <Link
               to={`/designs/${designId}/layouts/${b.layoutId}?select=${placementId}`}
-              className="text-xs underline-offset-4 hover:underline"
+              className="mt-0.5 shrink-0 text-xs underline-offset-4 hover:underline"
             >
               Show on board
             </Link>
@@ -111,12 +128,14 @@ function PartInspector({
   design,
   actions,
   readOnly,
+  onQuickLook,
 }: {
   placement: PlacementOut
   part: CanvasPart
   design: DesignDetail
   actions: DesignActions
   readOnly: boolean
+  onQuickLook: (partId: number) => void
 }) {
   const store = useContext(HighlightContext)
   const nets = netsByPin(design)
@@ -134,7 +153,7 @@ function PartInspector({
   )
   const canSuggest = !readOnly && part.kind !== 'board' && hasBoard && unwired
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <div>
         {readOnly ? (
           <div className="font-mono text-lg font-semibold">{placement.ref}</div>
@@ -152,15 +171,19 @@ function PartInspector({
             className="-ml-2 font-mono text-lg font-semibold"
           />
         )}
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Link to={`/parts/${part.id}`} className="underline-offset-4 hover:underline">
+        <div className="flex items-start gap-1 text-sm">
+          <Link
+            to={`/parts/${part.id}`}
+            className="min-w-0 pt-0.5 wrap-break-word underline-offset-4 hover:underline"
+          >
             {part.name}
           </Link>
-          {!part.verified && <UnverifiedBadge />}
+          <QuickLookButton onClick={() => onQuickLook(part.id)} />
         </div>
+        {!part.verified && <UnverifiedBadge />}
       </div>
       {!readOnly && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => save(turned(placement, part))}>
             <RotateCw />
             Rotate ({placement.rotation}°)
@@ -213,6 +236,9 @@ function PartInspector({
           />
         )}
       </Section>
+      <Section title="Keep close to">
+        <NearField design={design} placement={placement} readOnly={readOnly} save={save} />
+      </Section>
       <Section title="Note">
         {readOnly ? (
           <p className="text-sm whitespace-pre-wrap">{placement.note || '—'}</p>
@@ -223,12 +249,12 @@ function PartInspector({
             onSave={(note) => save({ note })}
             aria-label="Note"
             placeholder="e.g. mounted on the lid"
-            className="-ml-2 text-sm"
+            className="-ml-2 field-sizing-content min-h-16 text-sm"
           />
         )}
       </Section>
       <Section title="Pins">
-        <ul className="grid gap-0.5 text-xs">
+        <ul className="grid grid-cols-1 divide-y text-xs">
           {part.pins.map((pin) => {
             const key = `${placement.ref}.${pin.name}`
             const net = nets.get(key)
@@ -238,28 +264,24 @@ function PartInspector({
               <li key={pin.id}>
                 <button
                   type="button"
-                  className="flex w-full items-center gap-2 rounded px-1 py-0.5 text-left hover:bg-muted"
+                  className="flex w-full items-start gap-2 rounded px-1 py-1.5 text-left hover:bg-muted"
                   onClick={() => store.toggle(net?.pins ?? [key])}
                 >
                   <span
-                    className="size-2 shrink-0 rounded-full border-[1.5px]"
+                    className="mt-1 size-2 shrink-0 rounded-full border-[1.5px]"
                     style={
                       role === 'load'
                         ? { borderColor: pinColor(pin.kind) }
                         : { background: pinColor(pin.kind), borderColor: pinColor(pin.kind) }
                     }
                   />
-                  <span className="w-20 shrink-0 truncate font-mono">{pin.name}</span>
-                  <span
-                    className={cn('truncate', net ? 'text-foreground' : 'text-muted-foreground/60')}
-                  >
-                    {net ? net.name : '—'}
-                  </span>
-                  {note && (
-                    <span className="min-w-0 truncate text-muted-foreground" title={note}>
-                      {note}
+                  <span className="w-20 shrink-0 font-mono wrap-anywhere">{pin.name}</span>
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    <span className={cn('block', !net && 'text-muted-foreground/60')}>
+                      {net ? net.name : '—'}
                     </span>
-                  )}
+                    {note && <span className="block text-muted-foreground">{note}</span>}
+                  </span>
                 </button>
               </li>
             )
@@ -285,7 +307,7 @@ function WireInspector({
   const save = (data: Parameters<DesignActions['updateWire']>[1]) =>
     quietly(actions.updateWire(wire.id, data))
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <div className="flex flex-wrap items-center gap-1 text-sm">
         <PinButton pin={wire.a} net={nets.get(wire.a)} />
         <span className="text-muted-foreground">↔</span>
@@ -354,7 +376,7 @@ function DesignInspector({
   const save = (data: Parameters<DesignActions['updateDesign']>[0]) =>
     quietly(actions.updateDesign(data))
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-1 gap-5">
       <Section title="Description">
         {readOnly ? (
           <p className="text-sm whitespace-pre-wrap">{design.description_md || '—'}</p>
@@ -365,7 +387,7 @@ function DesignInspector({
             onSave={(description_md) => save({ description_md })}
             aria-label="Description"
             placeholder="What it does, where it goes…"
-            className="-ml-2 text-sm"
+            className="-ml-2 field-sizing-content min-h-16 text-sm"
           />
         )}
       </Section>
@@ -421,17 +443,15 @@ function DesignInspector({
       )}
       <Section title={`Nets (${design.nets.length})`}>
         {design.nets.length ? (
-          <ul className="grid gap-1 text-xs">
+          <ul className="grid grid-cols-1 divide-y text-xs">
             {design.nets.map((net) => (
-              <li key={net.name}>
-                <span className="font-medium">{net.name}</span>
-                <span className="text-muted-foreground">: </span>
-                {net.pins.map((pin, i) => (
-                  <span key={pin}>
-                    {i > 0 && ', '}
-                    <PinButton pin={pin} net={net} />
-                  </span>
-                ))}
+              <li key={net.name} className="flex items-start gap-2 py-1.5">
+                <span className="w-24 shrink-0 font-medium wrap-anywhere">{net.name}</span>
+                <span className="flex min-w-0 flex-1 flex-wrap gap-x-1">
+                  {net.pins.map((pin) => (
+                    <PinButton key={pin} pin={pin} net={net} />
+                  ))}
+                </span>
               </li>
             ))}
           </ul>
@@ -473,7 +493,7 @@ function NetNotice({ design }: { design: DesignDetail }) {
   const net = netsByPin(design).get(pins[0])
   const described = net && describeNet(design, net)
   return (
-    <div className="rounded-md bg-primary/10 p-2 text-xs">
+    <div className="rounded-md bg-primary/10 p-2 text-xs wrap-anywhere">
       <div className="font-medium">{described ? described.title : `${pins[0]} (not wired)`}</div>
       {described && <div className="mt-0.5 text-muted-foreground">{described.detail}</div>}
       <TracePath />
@@ -521,6 +541,7 @@ export function Inspector({
   wire,
   actions,
   readOnly,
+  onQuickLook,
   onDeleteDesign,
 }: {
   design: DesignDetail
@@ -528,11 +549,13 @@ export function Inspector({
   wire?: WireOut
   actions: DesignActions
   readOnly: boolean
+  /** Opens a part's settings over the page (parts/quick-look.tsx). */
+  onQuickLook: (partId: number) => void
   onDeleteDesign: () => void
 }) {
   const part = placement && design.parts.find((p) => p.id === placement.part_id)
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4">
       <NetNotice design={design} />
       {placement && part ? (
         <PartInspector
@@ -542,6 +565,7 @@ export function Inspector({
           design={design}
           actions={actions}
           readOnly={readOnly}
+          onQuickLook={onQuickLook}
         />
       ) : wire ? (
         <WireInspector

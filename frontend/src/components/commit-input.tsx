@@ -1,4 +1,4 @@
-import { type ComponentProps, useState } from 'react'
+import { type ComponentProps, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 
@@ -22,7 +22,11 @@ export function CommitInput<T>({ value, format, parse, onSave, ...props }: Props
     setText(format(value))
   }
 
+  // Escape's blur comes before the reverted text is in, so commit would save what was typed.
+  const reverting = useRef(false)
+
   const commit = () => {
+    if (reverting.current) return
     if (text === format(value)) return
     const result = parse(text)
     if ('error' in result) {
@@ -41,7 +45,9 @@ export function CommitInput<T>({ value, format, parse, onSave, ...props }: Props
         if (e.key === 'Enter') e.currentTarget.blur()
         if (e.key === 'Escape') {
           setText(format(value))
+          reverting.current = true
           e.currentTarget.blur()
+          reverting.current = false
         }
       }}
     />

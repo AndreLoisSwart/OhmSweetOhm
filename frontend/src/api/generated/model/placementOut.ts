@@ -4,6 +4,7 @@
  * Ohm Sweet Ohm
  * OpenAPI spec version: 0.1.0
  */
+import type { NearOut } from './nearOut';
 import type { PlacementOutRotation } from './placementOutRotation';
 
 export interface PlacementOut {
@@ -15,4 +16,5 @@ export interface PlacementOut {
   rotation: PlacementOutRotation;
   note: string;
   build_step: number | null;
+  near: NearOut | null;
 }

@@ -295,7 +295,9 @@ export function PrintPage() {
                   <span className="font-mono font-bold">{p.ref}</span> {p.part}:{' '}
                   {p.on_board
                     ? `pin 1 at ${p.at}, turned ${p.rotation}°, ${p.mount}`
-                    : 'off the board, on a cable'}
+                    : p.fit_at
+                      ? `fit at the module, by ${p.fit_at}`
+                      : 'off the board, on a cable'}
                 </li>
               ))}
             </ul>

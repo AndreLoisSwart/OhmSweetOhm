@@ -1,12 +1,21 @@
 import { RotateCw } from 'lucide-react'
 import { useState } from 'react'
+import type { PartKind } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
 import type { Rotation } from '@/features/parts/card/layout'
 import { PartCard } from '@/features/parts/card/part-card'
 import type { DraftPin } from './draft'
 
 /** The card as it will look on the canvas, live while the pins are edited. */
-export function PartPreview({ name, pins }: { name: string; pins: DraftPin[] }) {
+export function PartPreview({
+  name,
+  kind,
+  pins,
+}: {
+  name: string
+  kind: PartKind
+  pins: DraftPin[]
+}) {
   const [rotation, setRotation] = useState<Rotation>(0)
   return (
     <aside className="grid justify-items-start gap-2 lg:sticky lg:top-6">
@@ -24,7 +33,7 @@ export function PartPreview({ name, pins }: { name: string; pins: DraftPin[] }) 
       </div>
       {/* Scrolls sideways when a rotated board is wider than the screen. */}
       <div className="max-w-full overflow-x-auto rounded-lg bg-muted/40 p-6">
-        <PartCard title={name} pins={pins} rotation={rotation} />
+        <PartCard title={name} kind={kind} pins={pins} rotation={rotation} />
       </div>
     </aside>
   )

@@ -41,7 +41,7 @@ function AttachmentRow({ attachment }: { attachment: AttachmentOut }) {
           {...(attachment.viewable
             ? { target: '_blank', rel: 'noopener noreferrer' }
             : { download: attachment.original_filename })}
-          className="block truncate text-sm font-medium underline-offset-4 hover:underline"
+          className="block text-sm wrap-anywhere font-medium underline-offset-4 hover:underline"
         >
           {attachment.original_filename}
         </a>

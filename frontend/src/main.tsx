@@ -9,7 +9,10 @@ import { Toaster } from '@/components/ui/sonner'
 import App from './App'
 import './index.css'
 import { BASE_PATH } from './lib/base-path'
+import { startTheme } from './lib/theme'
 import { isOnline, onConnectionChange, setOnline } from './lib/connection'
+
+startTheme()
 
 const queryClient: QueryClient = new QueryClient({
   defaultOptions: {

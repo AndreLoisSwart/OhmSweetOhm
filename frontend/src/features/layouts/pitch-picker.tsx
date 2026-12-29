@@ -23,7 +23,7 @@ export function PitchPicker({
       <NativeSelect
         value={other ? 'other' : String(value)}
         aria-label="Hole spacing"
-        className="h-7 text-xs"
+        className="h-7 max-w-full min-w-0 text-xs"
         onChange={(e) => {
           if (e.target.value === 'other') return setOther(true)
           setOther(false)

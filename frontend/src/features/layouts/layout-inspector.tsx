@@ -26,6 +26,7 @@ import { EditableText } from '@/components/editable-text'
 import { Button } from '@/components/ui/button'
 import { getListLayoutsQueryKey } from '@/api/generated/layouts/layouts'
 import { ArchiveToggle } from '@/features/designs/archive-toggle'
+import { QuickLookButton } from '@/features/designs/inspector'
 import { quietly } from '@/features/designs/use-design-actions'
 import { parseOptionalId } from '@/features/parts/fields'
 import { type Cell, nextRotation } from './board/geometry'
@@ -38,7 +39,7 @@ import type { LayoutActions } from './use-layout-actions'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="grid gap-1.5">
+    <section className="grid grid-cols-1 gap-1.5">
       <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
       {children}
     </section>
@@ -64,6 +65,7 @@ function PartDetails({
   placementId,
   actions,
   readOnly,
+  onQuickLook,
   onTraceFrom,
 }: {
   layout: LayoutDetail
@@ -71,10 +73,12 @@ function PartDetails({
   placementId: number
   actions: LayoutActions
   readOnly: boolean
+  onQuickLook: (partId: number) => void
   onTraceFrom: (cell: Cell) => void
 }) {
   const part = layout.parts.find((p) => p.placement_id === placementId)
   if (!part) return null
+  const near = design.placements.find((p) => p.id === placementId)?.near
   const nets = new Map<string, string>()
   for (const net of design.nets) for (const pin of net.pins) nets.set(pin, net.name)
   const move = (change: Partial<{ rotation: 0 | 90 | 180 | 270; mount: Mount }>) =>
@@ -89,12 +93,18 @@ function PartDetails({
       ]),
     )
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4 wrap-break-word">
       <div>
         <div className="font-mono text-lg font-semibold">{part.ref}</div>
-        <Link to={`/parts/${part.part_id}`} className="text-sm underline-offset-4 hover:underline">
-          {part.part_name}
-        </Link>
+        <div className="flex items-start gap-1">
+          <Link
+            to={`/parts/${part.part_id}`}
+            className="min-w-0 pt-0.5 text-sm underline-offset-4 hover:underline"
+          >
+            {part.part_name}
+          </Link>
+          <QuickLookButton onClick={() => onQuickLook(part.part_id)} />
+        </div>
         <div className="mt-1 text-sm text-muted-foreground">
           {part.on_board ? (
             <>
@@ -105,6 +115,12 @@ function PartDetails({
             'Off the board, on a cable'
           )}
         </div>
+        {near && (
+          <div className="mt-1 text-sm text-muted-foreground">
+            Keep within {near.holes} holes of{' '}
+            <span className="font-mono text-foreground">{near.pin}</span>
+          </div>
+        )}
       </div>
       {!readOnly && (
         <div className="flex flex-wrap gap-2">
@@ -154,7 +170,7 @@ function PartDetails({
       )}
       {part.on_board && (
         <Section title="Mount">
-          <div className="flex gap-1" role="group" aria-label="Mount">
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Mount">
             {MOUNTS.map((m) => (
               <Button
                 key={m.mount}
@@ -173,18 +189,18 @@ function PartDetails({
       )}
       {part.on_board && (
         <Section title="Pins">
-          <ul className="grid gap-0.5 text-xs">
+          <ul className="grid grid-cols-1 divide-y text-xs">
             {part.pins.map((pin) => (
-              <li key={pin.key} className="flex items-center gap-2 px-1">
-                <span className="w-20 truncate font-mono">{pin.key.split('.')[1]}</span>
-                <span className="w-10 font-mono text-muted-foreground">{pin.at}</span>
-                <span className="flex-1 truncate text-muted-foreground">
-                  {nets.get(pin.key) ?? '—'}
+              <li key={pin.key} className="flex items-center gap-2 px-1 py-0.5">
+                <span className="w-20 shrink-0 font-mono wrap-anywhere">
+                  {pin.key.split('.')[1]}
                 </span>
+                <span className="w-9 shrink-0 font-mono text-primary">{pin.at}</span>
+                <span className="min-w-0 flex-1 wrap-anywhere">{nets.get(pin.key) ?? '—'}</span>
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="size-6"
+                  className="size-6 shrink-0"
                   aria-label={`Trace from ${pin.key}`}
                   title="Trace from here: then click the other end on the board"
                   onClick={() => onTraceFrom({ strip: pin.strip, hole: pin.hole })}
@@ -300,9 +316,9 @@ function LayoutDetails({
     ['Area used', s.area_strips ? `${s.area_strips} strips × ${s.area_holes} holes` : '—'],
   ]
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4 wrap-break-word">
       <div className="flex items-center gap-2">
-        <CircuitBoard className="size-4 text-muted-foreground" />
+        <CircuitBoard className="size-4 shrink-0 text-muted-foreground" />
         {readOnly ? (
           <h2 className="font-semibold">{layout.name}</h2>
         ) : (
@@ -314,7 +330,7 @@ function LayoutDetails({
           />
         )}
       </div>
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+      <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">
             <dt className="text-muted-foreground">{label}</dt>
@@ -339,7 +355,7 @@ function LayoutDetails({
             onSave={(notes) => quietly(actions.update({ notes }))}
             aria-label="Notes"
             placeholder="e.g. headers on the left edge for the lid"
-            className="-ml-2 text-sm"
+            className="-ml-2 field-sizing-content min-h-16 text-sm"
           />
         )}
       </Section>
@@ -409,7 +425,7 @@ function JumperDetails({
   const save = (data: Parameters<LayoutActions['updateJumper']>[1]) =>
     quietly(actions.updateJumper(j.id, data))
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4 wrap-break-word">
       <div>
         <div className="text-lg font-semibold">
           {j.side === 'top' ? 'Jumper' : 'Bottom link'}{' '}
@@ -420,7 +436,7 @@ function JumperDetails({
         <div className="text-sm text-muted-foreground">{j.length} holes long</div>
       </div>
       <Section title="Side">
-        <div className="flex gap-1" role="group" aria-label="Side">
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Side">
           {(['top', 'bottom'] as const).map((side) => (
             <Button
               key={side}
@@ -464,13 +480,13 @@ function JumperDetails({
               disabled={readOnly || j.color_forced}
               onClick={() => save({ color })}
               className="size-6 rounded-full border-2 border-background ring-1 ring-border aria-pressed:ring-2 aria-pressed:ring-primary"
-              style={{ background: color }}
+              style={{ background: `var(--wire-${color})` }}
             />
           ))}
         </div>
       </Section>
       {!readOnly && (
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           <Button
             variant="ghost"
             size="sm"
@@ -536,7 +552,7 @@ function ConnectorDetails({
       }),
     )
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4 wrap-break-word">
       <div>
         <div className="font-mono text-lg font-semibold">{c.ref}</div>
         <div className="text-sm text-muted-foreground">
@@ -584,7 +600,7 @@ function ConnectorDetails({
         </NativeSelect>
       </Section>
       <Section title="Pins">
-        <ul className="grid gap-1">
+        <ul className="grid grid-cols-1 gap-1">
           {c.pins.map((pin, i) => (
             <li
               key={pin.index}
@@ -625,7 +641,7 @@ function ConnectorDetails({
           ))}
         </ul>
         {!readOnly && (
-          <div className="flex gap-1">
+          <div className="flex flex-wrap gap-1">
             <Button
               variant="ghost"
               size="xs"
@@ -667,7 +683,7 @@ function ConnectorDetails({
               disabled={readOnly}
               onClick={() => quietly(actions.updateConnector(c.id, { color }))}
               className="size-6 rounded-full border-2 border-background ring-1 ring-border aria-pressed:ring-2 aria-pressed:ring-primary"
-              style={{ background: color }}
+              style={{ background: `var(--wire-${color})` }}
             />
           ))}
         </div>
@@ -690,7 +706,7 @@ function TraceDetails({
   const t = layout.traces.find((x) => x.id === traceId)
   if (!t) return null
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-1 gap-4 wrap-break-word">
       <div>
         <div className="text-lg font-semibold">
           Trace{' '}
@@ -712,7 +728,7 @@ function TraceDetails({
         </p>
       </Section>
       {!readOnly && (
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           <Button
             variant="ghost"
             size="sm"
@@ -757,6 +773,7 @@ export function LayoutInspector({
   selected,
   actions,
   readOnly,
+  onQuickLook,
   onDelete,
   onTraceFrom,
   onHoverPin,
@@ -767,6 +784,8 @@ export function LayoutInspector({
   selected: Selection
   actions: LayoutActions
   readOnly: boolean
+  /** Opens a part's settings over the page (parts/quick-look.tsx). */
+  onQuickLook: (partId: number) => void
   onDelete: () => void
   /** A connector's pin pointed at in its list, or no longer. */
   onHoverPin: (pin: number | null) => void
@@ -803,6 +822,7 @@ export function LayoutInspector({
       placementId={selected.id}
       actions={actions}
       readOnly={readOnly}
+      onQuickLook={onQuickLook}
       onTraceFrom={onTraceFrom}
     />
   ) : (

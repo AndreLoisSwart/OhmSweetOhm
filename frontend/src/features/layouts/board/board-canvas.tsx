@@ -40,6 +40,10 @@ import {
   stripY,
 } from './geometry'
 import { type CutTarget, cutTarget, type Selection, straightEnd, type Tool } from './tools'
+import { type Moving, type NearRing, nearRings } from './near'
+import { pinName } from '@/features/designs/canvas/model'
+import { joinsAlong, type Obstacle, obstacles } from './jumper-line'
+import { JumperWire } from './jumper-wire'
 import { type Grab, type JumperEnds, movedJumper, movedTrace, sameEnds } from './jumper-move'
 import type { BoardShading, Level } from './build-steps'
 import type { PathResult } from './path'
@@ -78,7 +82,7 @@ const STEP_FILTER: Record<Level, string | undefined> = {
 }
 
 /** Bare copper, carrying no net. */
-const COPPER = 'oklch(0.72 0.11 60)'
+const COPPER = 'var(--board-pad)'
 
 /** Half a connector pin's width: nearly fills its hole's space. */
 const PIN_RADIUS = STEP * 0.45
@@ -271,6 +275,8 @@ export function BoardCanvas({
           map.set(p.pin, { strip: p.strip, hole: p.hole })
     return map
   }, [layout])
+  // What jumpers leave a gap round.
+  const passes = useMemo(() => obstacles(layout), [layout])
   const pinColor = (key: string) => {
     const net = netOf.get(key)
     return net ? netColor(net) : 'oklch(0.55 0.02 260)'
@@ -491,8 +497,29 @@ export function BoardCanvas({
           design.parts.find((p) => p.id === armedPart.part_id)?.pins ?? [],
           armedRotation,
           layout.pitch_mm,
-        ).map((o) => ({ strip: hoverCell.strip + o.strip, hole: hoverCell.hole + o.hole }))
+        ).map((o) => ({
+          name: o.name,
+          strip: hoverCell.strip + o.strip,
+          hole: hoverCell.hole + o.hole,
+        }))
       : []
+
+  // Keep close: the rings that matter to the part being dragged, put down or selected.
+  const live = ((): Moving | null => {
+    if (armed !== null)
+      return armedPins.length
+        ? { id: armed, pins: new Map(armedPins.map((p) => [p.name, p])) }
+        : null
+    if (drag?.kind !== 'part') return null
+    const part = layout.parts.find((p) => p.placement_id === drag.id)
+    const pins = part?.pins.map(
+      (p) => [pinName(p.key), { strip: p.strip + drag.dStrip, hole: p.hole + drag.dHole }] as const,
+    )
+    return pins ? { id: drag.id, pins: new Map(pins) } : null
+  })()
+  const ringsFor = live?.id ?? armed ?? (selected?.kind === 'part' ? selected.id : null)
+  const rings = ringsFor === null ? [] : nearRings(layout, design, ringsFor, live)
+
   const copperOpacity = flipped ? 0.85 : 0.35
   const strips = Array.from({ length: layout.strips }, (_, i) => i + 1)
   const holes = Array.from({ length: layout.holes }, (_, i) => i + 1)
@@ -501,7 +528,7 @@ export function BoardCanvas({
     <div
       ref={container}
       className={cn(
-        'relative h-full w-full touch-none overflow-hidden bg-muted/40 select-none',
+        'relative h-full w-full touch-none overflow-hidden bg-background select-none',
         (armed !== null || tool !== 'select') && 'cursor-crosshair',
       )}
       onDragOver={(event) => {
@@ -533,15 +560,19 @@ export function BoardCanvas({
           </pattern>
         </defs>
         <g transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.k})`}>
-          {/* The board. */}
-          <rect
-            x={MARGIN - 4}
-            y={MARGIN - 4}
-            width={layout.holes * STEP + 8}
-            height={layout.strips * STEP + 8}
-            rx={6}
-            className="fill-card stroke-border"
-          />
+          {/* The board, with its cut edge showing below. */}
+          {[4, 0].map((drop) => (
+            <rect
+              key={drop}
+              x={MARGIN - 4}
+              y={MARGIN - 4 + drop}
+              width={layout.holes * STEP + 8}
+              height={layout.strips * STEP + 8}
+              rx={5}
+              fill={drop ? 'var(--board-edge)' : 'var(--board)'}
+              stroke="var(--board-edge)"
+            />
+          ))}
           {/* Labels: strip letters down the side, hole numbers along the top. */}
           {strips.map((s) => (
             <text
@@ -576,14 +607,16 @@ export function BoardCanvas({
             const width = Math.abs(xs[1] - xs[0]) + STEP * 0.84
             const height = stripY(seg.b_strip) - stripY(seg.a_strip) + STEP * 0.72
             const short = seg.short
+            // A pad on its own (perfboard) is round, as on the real board.
+            const pad = horizontal && seg.a_hole === seg.b_hole && layout.board_type === 'perfboard'
             return (
               <rect
                 key={i}
-                x={horizontal ? x : holeX(seg.a_hole, view) - STEP * 0.36}
+                x={horizontal && !pad ? x : holeX(seg.a_hole, view) - STEP * 0.36}
                 y={y}
-                width={horizontal ? width : STEP * 0.72}
+                width={horizontal && !pad ? width : STEP * 0.72}
                 height={height}
-                rx={3}
+                rx={pad ? STEP * 0.36 : 3}
                 fill={
                   short ? 'url(#short-hatch)' : seg.nets.length ? netColor(seg.nets[0]) : COPPER
                 }
@@ -620,12 +653,15 @@ export function BoardCanvas({
                 key={`${s}-${h}`}
                 cx={holeX(h, view)}
                 cy={stripY(s)}
-                r={2.6}
-                className={cn(
+                r={3}
+                fill={
                   highlight.holes.has(cellLabel({ strip: s, hole: h }))
-                    ? 'fill-status-red'
-                    : 'fill-background',
-                )}
+                    ? 'var(--status-red)'
+                    : 'var(--board-hole)'
+                }
+                stroke="var(--board-pad)"
+                strokeOpacity={flipped ? 0.8 : 0.45}
+                strokeWidth={0.8}
               />
             )),
           )}
@@ -650,7 +686,7 @@ export function BoardCanvas({
                   cx={holeX(cut.hole, view)}
                   cy={stripY(cut.strip)}
                   r={STEP * 0.42}
-                  className="fill-card"
+                  fill="var(--board)"
                   stroke="oklch(0.6 0.22 25)"
                   strokeWidth={2}
                 />
@@ -693,7 +729,9 @@ export function BoardCanvas({
                 <JumperLine
                   jumper={jumperEnds(j)}
                   view={view}
-                  color={j.insulated ? j.color : 'oklch(0.7 0.02 260)'}
+                  along={joinsAlong(j, layout.board_type)}
+                  passes={passes}
+                  color={j.insulated ? `var(--wire-${j.color})` : 'oklch(0.7 0.02 260)'}
                   opacity={flipped ? 0.95 : 0.35}
                   selected={selected?.kind === 'jumper' && selected.id === j.id}
                   selectable={selecting}
@@ -728,7 +766,7 @@ export function BoardCanvas({
                     rx={4}
                     className={cn(
                       isSelected ? 'stroke-primary' : 'stroke-foreground/60',
-                      flipped ? 'fill-transparent' : 'fill-foreground/10',
+                      flipped ? 'fill-transparent' : 'fill-muted/35',
                     )}
                     strokeWidth={isSelected ? 2.5 : 1.5}
                     strokeDasharray={part.mount === 'socketed' ? '6 3' : undefined}
@@ -826,10 +864,10 @@ export function BoardCanvas({
                       {...body}
                       rx={2}
                       className={cn(
-                        'fill-foreground/5 transition-colors group-hover:fill-primary/10',
+                        'fill-muted/25 transition-colors group-hover:fill-primary/15',
                         isSelected ? 'stroke-primary' : !c.color && 'stroke-foreground/45',
                       )}
-                      stroke={isSelected ? undefined : (c.color ?? undefined)}
+                      stroke={isSelected || !c.color ? undefined : `var(--wire-${c.color})`}
                       strokeWidth={isSelected || c.color ? 2 : 1.25}
                     />
                   )}
@@ -839,7 +877,7 @@ export function BoardCanvas({
                       className={cn(
                         isSelected ? 'stroke-primary' : !c.color && 'stroke-foreground/70',
                       )}
-                      stroke={isSelected ? undefined : (c.color ?? undefined)}
+                      stroke={isSelected || !c.color ? undefined : `var(--wire-${c.color})`}
                       strokeWidth={3}
                       strokeLinecap="round"
                     />
@@ -951,7 +989,9 @@ export function BoardCanvas({
                 <JumperLine
                   jumper={jumperEnds(j)}
                   view={view}
-                  color={j.color}
+                  along={false}
+                  passes={passes}
+                  color={`var(--wire-${j.color})`}
                   opacity={flipped ? 0.3 : 0.95}
                   selected={selected?.kind === 'jumper' && selected.id === j.id}
                   selectable={selecting}
@@ -1159,6 +1199,9 @@ export function BoardCanvas({
               pitch={layout.pitch_mm}
             />
           )}
+          {rings.map((ring) => (
+            <NearRingMark key={ring.id} ring={ring} view={view} zoom={viewport.k} />
+          ))}
           {/* Where an armed part would land. */}
           {armedPins.map((cell, i) => (
             <circle
@@ -1233,6 +1276,47 @@ function TraceBand({
   )
 }
 
+/** The ring a part belongs in, round the pin it's kept close to; amber while it's outside. */
+function NearRingMark({ ring, view, zoom }: { ring: NearRing; view: BoardView; zoom: number }) {
+  const x = holeX(ring.centre.hole, view)
+  const y = stripY(ring.centre.strip)
+  const r = ring.holes * STEP
+  const color = ring.outside ? 'var(--status-amber)' : 'var(--primary)'
+  // The label reads the same at any zoom. Under the ring when there's no room above it.
+  const px = 1 / zoom
+  const labelY = y - r < 24 * px ? y + r + 18 * px : y - r - 8 * px
+  return (
+    <g className="pointer-events-none">
+      <circle cx={x} cy={y} r={r} fill={color} fillOpacity={0.08} />
+      <circle
+        cx={x}
+        cy={y}
+        r={r}
+        fill="none"
+        stroke={color}
+        strokeWidth={2.5}
+        strokeDasharray="7 5"
+      />
+      <circle cx={x} cy={y} r={9} fill="none" stroke={color} strokeWidth={2.5} />
+      <text
+        x={x}
+        y={labelY}
+        textAnchor="middle"
+        className="fill-foreground font-mono font-semibold"
+        fontSize={13 * px}
+        stroke="var(--background)"
+        strokeWidth={5 * px}
+        paintOrder="stroke"
+      >
+        {ring.ref} → {ring.pin}:{' '}
+        {ring.distance === null
+          ? `within ${ring.holes} holes`
+          : `${ring.distance.toFixed(1)} of ${ring.holes} holes`}
+      </text>
+    </g>
+  )
+}
+
 /** Round handles on a selected jumper's or trace's ends, to drag one end on its own. */
 function JumperHandles({
   jumper,
@@ -1266,6 +1350,8 @@ function JumperHandles({
 
 function JumperLine({
   jumper,
+  along,
+  passes,
   view,
   color,
   opacity,
@@ -1274,7 +1360,10 @@ function JumperLine({
   onPointerDown,
   label,
 }: {
-  jumper: { a_strip: number; a_hole: number; b_strip: number; b_hole: number }
+  jumper: JumperEnds
+  /** It joins every hole along it, not only its ends. */
+  along: boolean
+  passes: Obstacle[]
   view: BoardView
   color: string
   opacity: number
@@ -1292,9 +1381,18 @@ function JumperLine({
   return (
     <g onPointerDown={onPointerDown} className={cn(selectable && 'cursor-pointer')}>
       {selected && (
-        <line {...ends} className="stroke-primary" strokeWidth={9} strokeLinecap="round" />
+        <line
+          {...ends}
+          className="stroke-primary"
+          strokeWidth={11}
+          strokeLinecap="round"
+          opacity={0.55}
+        />
       )}
-      <line {...ends} stroke={color} strokeWidth={4} strokeLinecap="round" opacity={opacity} />
+      {/* As one group, so the edge and dots don't show through each other. */}
+      <g opacity={opacity}>
+        <JumperWire ends={jumper} along={along} passes={passes} view={view} color={color} />
+      </g>
       {/* A wider, invisible line, easier to click. */}
       <line {...ends} stroke="transparent" strokeWidth={12} strokeLinecap="round">
         <title>{label}</title>

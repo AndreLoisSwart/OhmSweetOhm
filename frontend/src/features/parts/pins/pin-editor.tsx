@@ -357,7 +357,14 @@ function SideSection({
  * The part's pins, edited as a working copy and saved together, with a live preview of
  * the card. Saving sends the whole list; pins keep their ids, so wires survive renames.
  */
-export function PinEditor({ part }: { part: PartDetail }) {
+export function PinEditor({
+  part,
+  onDirty,
+}: {
+  part: PartDetail
+  /** Told when there are unsaved changes, and when there no longer are. */
+  onDirty?: (dirty: boolean) => void
+}) {
   const saved = useMemo(() => fromPins(part.pins), [part.pins])
   const [draft, setDraft] = useState(saved)
   const replacePins = useReplacePins()
@@ -366,6 +373,8 @@ export function PinEditor({ part }: { part: PartDetail }) {
     () => JSON.stringify(toPinsIn(draft)) !== JSON.stringify(toPinsIn(saved)),
     [draft, saved],
   )
+
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty])
 
   // Leaving the tab with unsaved pins asks first.
   useEffect(() => {
@@ -465,7 +474,7 @@ export function PinEditor({ part }: { part: PartDetail }) {
           </span>
         </div>
       </div>
-      <PartPreview name={part.name} pins={draft} />
+      <PartPreview name={part.name} kind={part.kind} pins={draft} />
     </div>
   )
 }

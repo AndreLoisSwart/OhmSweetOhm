@@ -41,11 +41,6 @@ const OUT: Record<PinSide, Point> = {
   bottom: { x: 0, y: 1 },
 }
 
-const clip = (text: string, width: number, charWidth: number) => {
-  const max = Math.floor(width / charWidth)
-  return text.length > max ? `${text.slice(0, Math.max(1, max - 1))}…` : text
-}
-
 interface Box {
   x: number
   y: number
@@ -293,7 +288,7 @@ export function SchematicDiagram({
             />
             <text
               x={layout.width / 2}
-              y={layout.headerTop + 17}
+              y={layout.headerTop + 14}
               fontSize={12}
               fontWeight={700}
               textAnchor="middle"
@@ -302,16 +297,19 @@ export function SchematicDiagram({
               {placement.build_step != null ? ` · ${placement.build_step}` : ''}
               {context.has(placement.id) ? ' (built)' : ''}
             </text>
-            <text
-              x={layout.width / 2}
-              y={layout.headerTop + 30}
-              fontSize={9}
-              fill="oklch(0.45 0 0)"
-              textAnchor="middle"
-              fontFamily="system-ui, sans-serif"
-            >
-              {clip(part.name, layout.width - 12, 5.2)}
-            </text>
+            {layout.nameLines.map((line, i) => (
+              <text
+                key={i}
+                x={layout.width / 2}
+                y={layout.headerTop + 25 + i * 10}
+                fontSize={9}
+                fill="oklch(0.45 0 0)"
+                textAnchor="middle"
+                fontFamily="system-ui, sans-serif"
+              >
+                {line}
+              </text>
+            ))}
             {layout.slots.map((slot) => (
               <PinMark
                 key={slot.pin.name}

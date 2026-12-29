@@ -3,6 +3,7 @@ physical rules. Computed whenever read, never stored. docs/future-enhancements.m
 the list, under Protoboard layouts.
 """
 
+import math
 from dataclasses import dataclass, field
 from itertools import combinations
 
@@ -456,6 +457,49 @@ def _bare_links(board: Board) -> list[Result]:
     return out
 
 
+def _keep_close(board: Board) -> list[Result]:
+    """Parts further from the pin they belong near than asked (docs/data-model.md, Keep
+    close). Measured in a straight line to the part's pin on that pin's net, else its
+    nearest pin; an off-board part's pin is where its connector brings it."""
+    out = []
+    on_board = {part.layout_part.placement_id: part for part in board.parts}
+    off_board = {lp.placement_id for lp in board.off_board}
+    for placement in board.design.placements:
+        if (link := placement.near) is None:
+            continue
+        key, limit = link["pin"], link["holes"]
+        if placement.id in off_board and link["placement_id"] in on_board:
+            out.append(
+                Result(
+                    "too_far",
+                    Severity.WARNING,
+                    f"{placement.ref} belongs within {limit} holes of {key}, but it's off "
+                    "the board: place it beside that pin",
+                    pins=[key],
+                )
+            )
+            continue
+        part, host = on_board.get(placement.id), board.present.get(key)
+        if part is None or host is None or not part.pins:
+            continue
+        net = board.net_of.get(key)
+        same = [p for p in part.pins if net is not None and board.net_of.get(p.key) == net]
+        pin = min(same or part.pins, key=lambda p: math.dist(p.cell, host))
+        far = math.dist(pin.cell, host)
+        if far > limit + 0.01:
+            out.append(
+                Result(
+                    "too_far",
+                    Severity.WARNING,
+                    f"{pin.key} is {far:.1f} holes from {key}, and belongs within {limit}: "
+                    f"move {placement.ref} closer",
+                    pins=[pin.key, key],
+                    holes=[label(pin.cell), label(host)],
+                )
+            )
+    return out
+
+
 def _connectors(board: Board) -> list[Result]:
     out = []
     for connector in board.layout.connectors:
@@ -679,6 +723,7 @@ def check(board: Board) -> Checked:
         *connections,
         *_shorts(board, users),
         *_connectors(board),
+        *_keep_close(board),
     ]
     results.sort(key=lambda r: ORDER[r.severity])
     return Checked(results, links, _summary(board, users, links))

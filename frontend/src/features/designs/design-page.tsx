@@ -1,7 +1,5 @@
-import { ReactFlowProvider, useEdgesState, useNodesState } from '@xyflow/react'
+import { Panel, ReactFlowProvider, useEdgesState, useNodesState } from '@xyflow/react'
 import {
-  ArrowLeft,
-  Bot,
   FileCode,
   History,
   ListChecks,
@@ -17,14 +15,12 @@ import {
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
-  Redo2,
-  Undo2,
   Waypoints,
   Workflow,
   X,
 } from 'lucide-react'
-import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { errorMessage } from '@/api/fetcher'
 import { listRevisions, useDeleteDesign, useGetDesign } from '@/api/generated/designs/designs'
 import { useListLayouts } from '@/api/generated/layouts/layouts'
@@ -34,7 +30,6 @@ import { EmptyState } from '@/components/empty-state'
 import { usePageWidth } from '@/components/layout/page-width'
 import { DetailSkeleton } from '@/components/loading'
 import { NotFound } from '@/components/not-found'
-import { ReadOnlyBadge } from '@/components/read-only-badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -42,23 +37,36 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { QuickLook } from '@/features/parts/quick-look'
+import { useQuickLook } from '@/features/parts/use-quick-look'
 import { plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { PHONE_QUERY, useMediaQuery } from '@/lib/use-media-query'
-import { ViewSwitcher } from '@/features/layouts/view-switcher'
+import { ThemeMenu } from '@/components/theme-menu'
 import { useBuildOrder } from './use-build-order'
 import { BoardsContext, type OnBoard } from './canvas/context'
 import { DesignCanvas } from './canvas/design-canvas'
 import { ChecksBar } from './checks-bar'
+import {
+  CanvasPanel,
+  ChangedNotice,
+  DesignerFrame,
+  DesignerHeader,
+  HeaderGroup,
+  HeaderToggle,
+  SidePanel,
+  UndoRedo,
+} from './designer-frame'
 import { HistoryDialog } from './history-dialog'
 import { FirmwareFilesDialog, type FirmwareFilesKind } from './firmware-files-dialog'
 import { PinMapDialog } from './pin-map-dialog'
 import { HighlightContext, HighlightStore, usePinnedNet, useTracing } from './canvas/highlight'
 import { buildEdges, buildNodes, type PartNodeType, type WireEdgeType } from './canvas/model'
 import { Inspector } from './inspector'
+import { NearPrompt } from './near-prompt'
 import { LibraryPanel } from './library-panel'
 import { type DesignActions, quietly, useDesignActions } from './use-design-actions'
-import { INSPECTOR_MAX, INSPECTOR_MIN, usePanels } from './use-panels'
+import { usePanels } from './use-panels'
 
 function DesignEditor({ design }: { design: DesignDetail }) {
   const navigate = useNavigate()
@@ -119,6 +127,8 @@ function DesignEditor({ design }: { design: DesignDetail }) {
   const selectedEdge = edges.find((e) => e.selected)
   const wire = design.wires.find((w) => String(w.id) === selectedEdge?.id)
 
+  const quickLook = useQuickLook(placement?.part_id)
+
   const closeSheet = () => {
     setDetailsOpen(false)
     setNodes((ns) => ns.map((n) => (n.selected ? { ...n, selected: false } : n)))
@@ -133,6 +143,7 @@ function DesignEditor({ design }: { design: DesignDetail }) {
       wire={wire}
       actions={actions}
       readOnly={readOnly}
+      onQuickLook={quickLook.open}
       onDeleteDesign={() =>
         deleteDesign.mutate(
           { designId: design.id },
@@ -145,21 +156,15 @@ function DesignEditor({ design }: { design: DesignDetail }) {
   return (
     <HighlightContext.Provider value={store}>
       <BoardsContext.Provider value={boards}>
-        <div className="flex min-h-0 flex-1 flex-col">
-          <header
-            className={cn(
-              'flex shrink-0 items-center gap-1 border-b px-2',
-              // On a phone, two rows: the name, then the views and tools, so nothing scrolls.
-              readOnly ? 'flex-wrap py-1' : 'h-12',
-            )}
-          >
-            <Button asChild variant="ghost" size="icon-sm">
-              <Link to="/" aria-label="All designs">
-                <ArrowLeft />
-              </Link>
-            </Button>
-            <div className="min-w-0 flex-1">
-              {readOnly ? (
+        <DesignerFrame phone={readOnly}>
+          <DesignerHeader
+            back={{ to: '/', label: 'All designs' }}
+            designId={design.id}
+            layoutId={null}
+            phone={readOnly}
+            what="Designs"
+            name={
+              readOnly ? (
                 <h1 className="truncate font-semibold">{design.name}</h1>
               ) : (
                 <EditableText
@@ -168,33 +173,14 @@ function DesignEditor({ design }: { design: DesignDetail }) {
                   aria-label="Design name"
                   className="font-semibold"
                 />
-              )}
-            </div>
-            {readOnly && (
-              <>
-                <ReadOnlyBadge what="Designs" />
-                <div className="basis-full" />
-              </>
-            )}
-            <ViewSwitcher designId={design.id} current={null} readOnly={readOnly} />
-            {readOnly && <div className="flex-1" />}
-            <span className="hidden text-xs text-muted-foreground sm:inline">
+              )
+            }
+          >
+            <span className="hidden shrink-0 text-xs text-muted-foreground lg:inline">
               {plural(design.part_count, 'part')}
             </span>
-            <TraceToggle />
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Build order"
-              title="Build order (B)"
-              aria-pressed={build.open}
-              className={build.open ? 'bg-muted' : undefined}
-              onClick={build.toggle}
-            >
-              <ListOrdered />
-            </Button>
             {!readOnly && (
-              <>
+              <HeaderGroup>
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -217,28 +203,20 @@ function DesignEditor({ design }: { design: DesignDetail }) {
                 >
                   <LayoutGrid />
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Undo"
-                  title="Undo (Ctrl+Z)"
-                  disabled={!actions.canUndo}
-                  onClick={() => quietly(actions.undo())}
-                >
-                  <Undo2 />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Redo"
-                  title="Redo (Ctrl+Shift+Z)"
-                  disabled={!actions.canRedo}
-                  onClick={() => quietly(actions.redo())}
-                >
-                  <Redo2 />
-                </Button>
-              </>
+              </HeaderGroup>
             )}
+            <HeaderGroup>
+              <TraceToggle />
+              <HeaderToggle
+                icon={ListOrdered}
+                label="Build order"
+                text="Build order"
+                title="Build order (B)"
+                pressed={build.open}
+                onClick={build.toggle}
+              />
+            </HeaderGroup>
+            {!readOnly && <UndoRedo actions={actions} />}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon-sm" aria-label="More">
@@ -270,6 +248,7 @@ function DesignEditor({ design }: { design: DesignDetail }) {
                   <Play />
                   Simulate in Wokwi
                 </DropdownMenuItem>
+                <ThemeMenu />
               </DropdownMenuContent>
             </DropdownMenu>
             <PinMapDialog design={design} open={pinMapOpen} onOpenChange={setPinMapOpen} />
@@ -282,6 +261,7 @@ function DesignEditor({ design }: { design: DesignDetail }) {
                 onOpenChange={(open) => setFilesOpen(open ? kind : null)}
               />
             ))}
+            <QuickLook look={quickLook.look} designId={design.id} onClose={quickLook.close} />
             <HistoryDialog
               designId={design.id}
               open={historyOpen}
@@ -300,40 +280,21 @@ function DesignEditor({ design }: { design: DesignDetail }) {
                 <Info />
               </Button>
             )}
-          </header>
-          {changedBy.who && (
-            <div className="flex shrink-0 items-center gap-2 border-b bg-primary/10 px-3 py-1.5 text-sm">
-              <Bot className="size-4 shrink-0" />
-              <span className="flex-1">
-                {changedBy.who === 'claude'
-                  ? 'Claude changed this design.'
-                  : 'This design was changed elsewhere.'}
-              </span>
-              <Button
-                variant="link"
-                size="sm"
-                className="h-auto px-0"
-                onClick={() => setHistoryOpen(true)}
-              >
-                History
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label="Dismiss"
-                onClick={changedBy.dismiss}
-              >
-                <X />
-              </Button>
-            </div>
-          )}
-          <div className="flex min-h-0 flex-1">
-            {wide && !readOnly && panels.library && (
-              <aside className="w-60 shrink-0 border-r">
+          </DesignerHeader>
+          <ChangedNotice
+            who={changedBy.who}
+            what="design"
+            phone={readOnly}
+            onHistory={() => setHistoryOpen(true)}
+            onDismiss={changedBy.dismiss}
+          />
+          <div className={cn('flex min-h-0 flex-1', !readOnly && 'gap-2')}>
+            {wide && !readOnly && panels.library.open && (
+              <SidePanel side="left" size={panels.library.size} label="the parts library">
                 <LibraryPanel design={design} actions={actions} />
-              </aside>
+              </SidePanel>
             )}
-            <div className="flex min-w-0 flex-1 flex-col">
+            <CanvasPanel phone={readOnly}>
               {/* @container: the build order bar sizes itself to the canvas. */}
               <div className="@container relative min-h-0 flex-1">
                 <DesignCanvas
@@ -345,7 +306,15 @@ function DesignEditor({ design }: { design: DesignDetail }) {
                   actions={actions}
                   readOnly={readOnly}
                   build={build}
-                />
+                  paused={quickLook.isOpen}
+                >
+                  {!readOnly && (
+                    // Below the Focus pill; the minimap takes the bottom.
+                    <Panel position="top-center" className="!top-11">
+                      <NearPrompt design={design} actions={actions} />
+                    </Panel>
+                  )}
+                </DesignCanvas>
                 {design.placements.length === 0 && (
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
                     <EmptyState
@@ -366,14 +335,16 @@ function DesignEditor({ design }: { design: DesignDetail }) {
                     variant="outline"
                     size="icon-sm"
                     className="absolute top-2 left-2 z-10 bg-card"
-                    onClick={panels.toggleLibrary}
-                    aria-pressed={panels.library}
+                    onClick={panels.library.toggle}
+                    aria-pressed={panels.library.open}
                     aria-label={
-                      panels.library ? 'Hide the parts library' : 'Show the parts library'
+                      panels.library.open ? 'Hide the parts library' : 'Show the parts library'
                     }
-                    title={panels.library ? 'Hide the parts library' : 'Show the parts library'}
+                    title={
+                      panels.library.open ? 'Hide the parts library' : 'Show the parts library'
+                    }
                   >
-                    {panels.library ? <PanelLeftClose /> : <PanelLeftOpen />}
+                    {panels.library.open ? <PanelLeftClose /> : <PanelLeftOpen />}
                   </Button>
                 )}
                 {wide && (
@@ -381,14 +352,16 @@ function DesignEditor({ design }: { design: DesignDetail }) {
                     variant="outline"
                     size="icon-sm"
                     className="absolute top-2 right-2 z-10 bg-card"
-                    onClick={panels.toggleInspector}
-                    aria-pressed={panels.inspector}
+                    onClick={panels.inspector.toggle}
+                    aria-pressed={panels.inspector.open}
                     aria-label={
-                      panels.inspector ? 'Hide the details panel' : 'Show the details panel'
+                      panels.inspector.open ? 'Hide the details panel' : 'Show the details panel'
                     }
-                    title={panels.inspector ? 'Hide the details panel' : 'Show the details panel'}
+                    title={
+                      panels.inspector.open ? 'Hide the details panel' : 'Show the details panel'
+                    }
                   >
-                    {panels.inspector ? <PanelRightClose /> : <PanelRightOpen />}
+                    {panels.inspector.open ? <PanelRightClose /> : <PanelRightOpen />}
                   </Button>
                 )}
                 {!wide && !readOnly && (
@@ -434,15 +407,19 @@ function DesignEditor({ design }: { design: DesignDetail }) {
                 }}
                 onPick={() => !wide && setChecksOpen(false)}
               />
-            </div>
-            {wide && panels.inspector && (
-              <aside className="relative shrink-0 border-l" style={{ width: panels.width }}>
-                <ResizeHandle width={panels.width} onResize={panels.resize} />
-                <div className="h-full overflow-y-auto p-4">{inspector}</div>
-              </aside>
+            </CanvasPanel>
+            {wide && panels.inspector.open && (
+              <SidePanel
+                side="right"
+                size={panels.inspector.size}
+                label="the details panel"
+                className="p-4"
+              >
+                {inspector}
+              </SidePanel>
             )}
           </div>
-        </div>
+        </DesignerFrame>
       </BoardsContext.Provider>
     </HighlightContext.Provider>
   )
@@ -466,53 +443,6 @@ function useOutsideChanges(design: DesignDetail, actions: DesignActions) {
       .catch(() => setWho('elsewhere'))
   }, [design.updated_at, design.id, actions])
   return { who, dismiss: () => setWho(null) }
-}
-
-/**
- * The inspector's left edge: drag it (or use the arrow keys) to make the panel wider or
- * narrower. The width is saved when the drag ends.
- */
-function ResizeHandle({
-  width,
-  onResize,
-}: {
-  width: number
-  onResize: (px: number, save?: boolean) => void
-}) {
-  const start = useRef<{ x: number; width: number } | null>(null)
-  const move = (e: PointerEvent<HTMLDivElement>) => {
-    if (start.current) onResize(start.current.width + start.current.x - e.clientX)
-  }
-  const end = (e: PointerEvent<HTMLDivElement>) => {
-    if (!start.current) return
-    onResize(start.current.width + start.current.x - e.clientX, true)
-    start.current = null
-  }
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize the details panel"
-      aria-valuenow={width}
-      aria-valuemin={INSPECTOR_MIN}
-      aria-valuemax={INSPECTOR_MAX}
-      tabIndex={0}
-      className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize outline-none hover:bg-primary/30 focus-visible:bg-primary/40"
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId)
-        start.current = { x: e.clientX, width }
-      }}
-      onPointerMove={move}
-      onPointerUp={end}
-      onPointerCancel={end}
-      onKeyDown={(e) => {
-        const by = e.key === 'ArrowLeft' ? 16 : e.key === 'ArrowRight' ? -16 : 0
-        if (!by) return
-        e.preventDefault()
-        onResize(width + by, true)
-      }}
-    />
-  )
 }
 
 /** Below the canvas on tablets and phones: the inspector, when there is something to show. */
@@ -544,17 +474,13 @@ function BottomSheet({
 function TraceToggle() {
   const [on, setOn] = useTracing()
   return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-label="Trace through series parts"
+    <HeaderToggle
+      icon={Waypoints}
+      label="Trace through series parts"
       title="Trace through series parts (resistors): highlight the nets beyond them too"
-      aria-pressed={on}
-      className={on ? 'bg-muted' : undefined}
+      pressed={on}
       onClick={() => setOn(!on)}
-    >
-      <Waypoints />
-    </Button>
+    />
   )
 }
 

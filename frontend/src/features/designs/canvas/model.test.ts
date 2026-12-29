@@ -45,8 +45,28 @@ const design: DesignDetail = {
   description_md: '',
   parts: [canvasPart(1, ESP32_DEVKIT_V1), canvasPart(2, BME280)],
   placements: [
-    { id: 10, ref: 'esp', part_id: 1, x: 0, y: 0, rotation: 0, note: '', build_step: null },
-    { id: 11, ref: 'bme', part_id: 2, x: 360, y: 60, rotation: 0, note: '', build_step: null },
+    {
+      id: 10,
+      ref: 'esp',
+      part_id: 1,
+      x: 0,
+      y: 0,
+      rotation: 0,
+      note: '',
+      build_step: null,
+      near: null,
+    },
+    {
+      id: 11,
+      ref: 'bme',
+      part_id: 2,
+      x: 360,
+      y: 60,
+      rotation: 0,
+      note: '',
+      build_step: null,
+      near: null,
+    },
   ],
   wires: [
     {
@@ -62,6 +82,7 @@ const design: DesignDetail = {
     },
   ],
   nets: [{ name: 'bme.SDA', pins: ['bme.SDA', 'esp.GPIO21'] }],
+  near_suggestions: [],
   check_summary: { error: 0, warning: 0, note: 0 },
   checks: { design_id: 1, summary: { error: 0, warning: 0, note: 0 }, results: [] },
 }
@@ -125,6 +146,7 @@ describe('snapshotOf', () => {
       rotation: 0,
       note: '',
       build_step: null,
+      near: null,
     })
     expect(snap.wires[0]).toMatchObject({ a: 'esp.GPIO21', b: 'bme.SDA', color: 'blue' })
   })

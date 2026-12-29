@@ -1,8 +1,8 @@
 import { cn } from 'cn'
 import { type ComponentProps, type CSSProperties, type ReactNode, useMemo } from 'react'
-import type { PinSide } from '@/api/generated/model'
+import type { PartKind, PinSide } from '@/api/generated/model'
 import { FLAG_MARKS } from '@/features/parts/labels'
-import { layoutCard, type PinSlot, type Rotation } from './layout'
+import { HEADER, layoutCard, type PinSlot, type Rotation } from './layout'
 import { pinColor, pinTooltip, powerRole, type ShownPin } from './pin-style'
 
 function PinLabel({
@@ -97,6 +97,8 @@ type Props<P extends ShownPin> = Omit<ComponentProps<'div'>, 'title'> & {
   /** Top line: the placement's ref on the canvas, the part's name in the preview. */
   title: string
   subtitle?: string
+  /** Colours the card's top edge and header. */
+  kind?: PartKind
   /** A small mark in the top right corner (on the canvas: the part is on a board). */
   badge?: ReactNode
   pins: P[]
@@ -118,6 +120,7 @@ type Props<P extends ShownPin> = Omit<ComponentProps<'div'>, 'title'> & {
 export function PartCard<P extends ShownPin>({
   title,
   subtitle,
+  kind,
   pins,
   rotation = 0,
   selected,
@@ -145,14 +148,55 @@ export function PartCard<P extends ShownPin>({
         className,
       )}
     >
+      {kind && (
+        <>
+          <div
+            className={cn('absolute inset-x-0', layout.headerTop === 0 && 'rounded-t-md')}
+            style={{
+              top: layout.headerTop,
+              height: HEADER,
+              background: `color-mix(in oklch, var(--kind-${kind}) 13%, transparent)`,
+            }}
+          />
+          <div
+            className="absolute inset-x-0 top-0 h-1 rounded-t-md"
+            style={{ background: `var(--kind-${kind})` }}
+          />
+        </>
+      )}
       <div
-        className="pointer-events-none absolute inset-x-0 px-2 pt-1.5 text-center"
-        style={{ top: layout.headerTop }}
+        className="pointer-events-none absolute inset-x-0 px-2 pt-[5px]"
+        style={{ top: layout.headerTop, height: HEADER }}
+        title={subtitle}
       >
-        <div className="truncate font-mono text-xs font-semibold">{title}</div>
-        {subtitle && <div className="truncate text-[10px] text-muted-foreground">{subtitle}</div>}
+        {subtitle && (
+          <div
+            className={cn(
+              'truncate font-mono text-xs leading-[13px] font-semibold',
+              badge && 'pr-9',
+            )}
+          >
+            {title}
+          </div>
+        )}
+        <div
+          className={cn(
+            'text-[10px] leading-[10.5px]',
+            subtitle ? 'text-muted-foreground' : 'pt-1 font-medium',
+          )}
+        >
+          {layout.nameLines.map((line, i) => (
+            <div key={i} className="truncate">
+              {line}
+            </div>
+          ))}
+        </div>
       </div>
-      {badge && <div className="absolute top-1 right-1">{badge}</div>}
+      {badge && (
+        <div className="absolute right-1.5" style={{ top: layout.headerTop + 4 }}>
+          {badge}
+        </div>
+      )}
       {layout.slots.map((slot, i) => {
         const on = lit?.has(slot.pin.name) ?? false
         const faint = !on && (traced?.has(slot.pin.name) ?? false)

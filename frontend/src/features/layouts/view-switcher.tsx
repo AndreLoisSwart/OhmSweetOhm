@@ -1,6 +1,7 @@
 import { Archive, ChevronDown, CircuitBoard, Plus, Workflow } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { cn } from '@/lib/utils'
 import { useCreateLayout, useListLayouts } from '@/api/generated/layouts/layouts'
 import type { BoardType, LayoutSummary } from '@/api/generated/model'
 import { NativeSelect } from '@/components/native-select'
@@ -230,9 +231,20 @@ export function ViewSwitcher({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className="max-w-48 gap-1.5">
+          {/* One width whatever the view is called, so nothing after it moves. On a phone it
+              takes what its row has left. */}
+          <Button
+            variant="secondary"
+            size="sm"
+            className={cn(
+              'justify-start gap-1.5',
+              readOnly ? 'w-28 min-w-0 flex-1' : 'w-44 shrink-0',
+            )}
+          >
             <Icon />
-            <span className="truncate">{open ? open.name : 'Schematic'}</span>
+            <span className="min-w-0 flex-1 truncate text-left" title={open?.name}>
+              {open ? open.name : 'Schematic'}
+            </span>
             {current === null && problems > 0 && (
               <span
                 className="size-1.5 shrink-0 rounded-full bg-status-amber"

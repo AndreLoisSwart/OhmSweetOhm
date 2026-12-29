@@ -4,6 +4,7 @@
  * Ohm Sweet Ohm
  * OpenAPI spec version: 0.1.0
  */
+import type { NearSnapshot } from './nearSnapshot';
 import type { PlacementSnapshotRotation } from './placementSnapshotRotation';
 
 export interface PlacementSnapshot {
@@ -23,4 +24,5 @@ export interface PlacementSnapshot {
   rotation?: PlacementSnapshotRotation;
   note?: string;
   build_step?: number | null;
+  near?: NearSnapshot | null;
 }

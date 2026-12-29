@@ -23,6 +23,8 @@ PinRef = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[^.\
 Coordinate = Annotated[int, Field(ge=-100_000, le=100_000)]
 # Build order: parts sharing a number are one step (docs/data-model.md).
 BuildStep = Annotated[int, Field(ge=1, le=999)]
+# Keep close: how far from the pin, in holes of whichever board it's on.
+NearHoles = Annotated[int, Field(ge=1, le=50)]
 
 
 class CanvasPart(BaseModel):
@@ -39,6 +41,29 @@ class CanvasPart(BaseModel):
     pins: list[PinOut]
 
 
+class NearOut(BaseModel):
+    """Keep close: the part belongs within `holes` holes of this pin on a board."""
+
+    pin: str
+    placement_id: int
+    pin_id: int
+    holes: int
+
+
+class NearIn(BaseModel):
+    # Another part's pin, `esp.5V`.
+    pin: PinRef
+    holes: NearHoles = 5
+
+
+class NearSuggestion(BaseModel):
+    """A part that looks like it belongs close to a pin (a decoupling capacitor)."""
+
+    placement_id: int
+    ref: str
+    pin: str
+
+
 class PlacementOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -50,6 +75,7 @@ class PlacementOut(BaseModel):
     rotation: Rotation
     note: str
     build_step: int | None
+    near: NearOut | None
 
 
 class WireOut(BaseModel):
@@ -94,6 +120,7 @@ class DesignDetail(DesignSummary):
     # Each part placed, once.
     parts: list[CanvasPart]
     nets: list[NetOut]
+    near_suggestions: list[NearSuggestion]
     # Run on every read, so every change answers with fresh results.
     checks: DesignChecks
 
@@ -165,6 +192,8 @@ class PlacementUpdate(BaseModel):
     note: str | None = None
     # null takes the part out of the build order.
     build_step: BuildStep | None = None
+    # null stops keeping it close.
+    near: NearIn | None = None
 
     _not_null = field_validator("ref", "x", "y", "rotation", "note")(reject_null)
 
@@ -195,6 +224,13 @@ class WireUpdate(BaseModel):
 # Revisions and undo
 
 
+class NearSnapshot(BaseModel):
+    pin: PinRef
+    # The pin's id, when known: it finds the pin even if it was renamed since.
+    pin_id: int | None = None
+    holes: NearHoles = 5
+
+
 class PlacementSnapshot(BaseModel):
     ref: Ref
     part_id: int
@@ -203,6 +239,7 @@ class PlacementSnapshot(BaseModel):
     rotation: Rotation = 0
     note: str = ""
     build_step: BuildStep | None = None
+    near: NearSnapshot | None = None
 
 
 class WireSnapshot(BaseModel):

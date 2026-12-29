@@ -31,6 +31,7 @@ Design       id, name, description_md,
 Placement    id, design_id → Design, part_id → Part,
              ref (unique within the design), x, y, rotation, note,
              build_step (nullable, 1–999)
+             near_placement_id, near_pin_id, near_holes (nullable: keep close, 1–50 holes)
 
 Wire         id, design_id → Design,
              a_placement_id, a_pin_id, b_placement_id, b_pin_id,
@@ -99,6 +100,10 @@ Attachment   id, original_filename, mime_type, size, stored_path, created_at,
 - **Positions when Claude adds a part:** a placement added without a position goes to the right of the existing parts, on the grid. Positions are snapped to the grid on save.
 - **Automatic refs:** a placement added without a ref gets the first letters of its part's name (`bme` from "BME280 breakout", `esp` from "ESP32 DevKit"), then `bme2`, `bme3`. Refs are stored in lower case.
 - **Wire ends in the API** are `ref.PIN`; pin names match ignoring case.
+- **Keep close** (2026-12-29, `designs/near.py`): a placement can belong close to one pin of another placement (`near_pin_id` of `near_placement_id`), within `near_holes` holes on a board (5 by default). Meant for decoupling capacitors, but any part can have it.
+  - Not to itself, nor round in a circle. The link goes when that part or pin goes, and is part of revisions and undo.
+  - **Suggested** (`near_suggestions`, computed) for a passive with two pins, no signal passing through it (`series` off), each wired straight to the same part. The pin is that part's supply or signal pin, never its ground.
+  - **On a board** (check `too_far`, a warning that blocks nothing): the straight-line distance from the pin to the part's own pin on the same net (else its nearest pin), in that board's holes. A part off the board counts from where its connector brings the pin. With the near part off the board and the other on it, it warns too. With both off, nothing is measured and the build sheet says to fit it at the module.
 - **Build order** (2026-11-16): `build_step` numbers the parts in the order they're built and wired. Parts sharing a number are one step (a display and the capacitor it needs). Numbers may have gaps and are shown as stored; stepping goes through the numbers in use. A part with no number is "not ordered": once any part is ordered, those parts form one last step. A wire isn't numbered: it belongs to the later of its two parts' steps, so each step shows exactly the wires to add then. Revisions and undo carry `build_step`; the Wokwi export ignores it.
 - **Build order on a board** (step 29, `layouts/build_order.py`; replaces step 24's): a soldering order of the board's own, worked out from the layout and never stored. The design's order is for testing (power first, then a module at a time); the board's follows which holes are still open. Stages with nothing to do are left out, and steps are numbered from 1:
   1. **Prepare the board:** cuts, and a stripboard's or breadboard pattern's bottom links.
@@ -112,7 +117,7 @@ Attachment   id, original_filename, mime_type, size, stored_path, created_at,
 **Revisions**
 - **Changes from Claude:** before each MCP tool call that changes a design, the server saves a revision (`author = claude`) with a one-line summary, e.g. "Removed led1 and its 2 wires".
 - **Changes on the canvas:** saved as you go. A revision is taken at most once per editing session (the first change to placements or wires after 10 minutes of quiet, judged by the design's `updated_at` and its latest revision), so history stays readable. A new design's first edits are one session with no revision before them. The canvas also has its own in-memory undo while you edit.
-- **What a revision holds:** the snapshot of placements (ref, part, position, rotation, note) and wires (ends as `ref.PIN` plus pin ids, colour, label), as the design was before the change in its summary. Not the name, description, tags or links.
+- **What a revision holds:** the snapshot of placements (ref, part, position, rotation, note, build step, keep close) and wires (ends as `ref.PIN` plus pin ids, colour, label), as the design was before the change in its summary. Not the name, description, tags or links.
 - **Restoring, and the canvas's undo,** set placements and wires to a snapshot (`PUT /api/designs/{id}/layout`). Placements are matched by ref, so unchanged ones keep their ids. Pins are found by id, then by name, so a renamed pin still matches. Anything that no longer exists (a deleted part, a removed pin) is left out, so an old revision always restores.
 - **Restoring a revision** first saves the current state as a revision, so a restore can be undone too.
 - **Retention:** keep the latest 50 revisions per design.

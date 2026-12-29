@@ -4743,6 +4743,13 @@
             "type": "array",
             "title": "Nets"
           },
+          "near_suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/NearSuggestion"
+            },
+            "type": "array",
+            "title": "Near Suggestions"
+          },
           "checks": {
             "$ref": "#/components/schemas/DesignChecks"
           }
@@ -4764,6 +4771,7 @@
           "wires",
           "parts",
           "nets",
+          "near_suggestions",
           "checks"
         ],
         "title": "DesignDetail"
@@ -6290,6 +6298,112 @@
         ],
         "title": "Mount"
       },
+      "NearIn": {
+        "properties": {
+          "pin": {
+            "type": "string",
+            "pattern": "^[^.\\s]+\\.[^.\\s]+$",
+            "title": "Pin"
+          },
+          "holes": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Holes",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "required": [
+          "pin"
+        ],
+        "title": "NearIn"
+      },
+      "NearOut": {
+        "properties": {
+          "pin": {
+            "type": "string",
+            "title": "Pin"
+          },
+          "placement_id": {
+            "type": "integer",
+            "title": "Placement Id"
+          },
+          "pin_id": {
+            "type": "integer",
+            "title": "Pin Id"
+          },
+          "holes": {
+            "type": "integer",
+            "title": "Holes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pin",
+          "placement_id",
+          "pin_id",
+          "holes"
+        ],
+        "title": "NearOut",
+        "description": "Keep close: the part belongs within `holes` holes of this pin on a board."
+      },
+      "NearSnapshot": {
+        "properties": {
+          "pin": {
+            "type": "string",
+            "pattern": "^[^.\\s]+\\.[^.\\s]+$",
+            "title": "Pin"
+          },
+          "pin_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Id"
+          },
+          "holes": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Holes",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "required": [
+          "pin"
+        ],
+        "title": "NearSnapshot"
+      },
+      "NearSuggestion": {
+        "properties": {
+          "placement_id": {
+            "type": "integer",
+            "title": "Placement Id"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "pin": {
+            "type": "string",
+            "title": "Pin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "placement_id",
+          "ref",
+          "pin"
+        ],
+        "title": "NearSuggestion",
+        "description": "A part that looks like it belongs close to a pin (a decoupling capacitor)."
+      },
       "NetOut": {
         "properties": {
           "name": {
@@ -7773,6 +7887,16 @@
               }
             ],
             "title": "Build Step"
+          },
+          "near": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NearOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -7784,7 +7908,8 @@
           "y",
           "rotation",
           "note",
-          "build_step"
+          "build_step",
+          "near"
         ],
         "title": "PlacementOut"
       },
@@ -7839,6 +7964,16 @@
               }
             ],
             "title": "Build Step"
+          },
+          "near": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NearSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -7930,6 +8065,16 @@
               }
             ],
             "title": "Build Step"
+          },
+          "near": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NearIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -8233,6 +8378,17 @@
           "on_board": {
             "type": "boolean",
             "title": "On Board"
+          },
+          "fit_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit At"
           }
         },
         "type": "object",
@@ -8242,7 +8398,8 @@
           "at",
           "rotation",
           "mount",
-          "on_board"
+          "on_board",
+          "fit_at"
         ],
         "title": "SheetPartOut"
       },
