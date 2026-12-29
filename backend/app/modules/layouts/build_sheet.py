@@ -8,6 +8,7 @@ numbered here, and the printed drawings use the same numbers.
 from dataclasses import dataclass, field
 from itertools import groupby
 
+from app.core.config import settings
 from app.modules.layouts import board as boards
 from app.modules.layouts import build_order
 from app.modules.layouts import checks as layout_checks
@@ -290,7 +291,9 @@ def build(layout: Layout) -> Sheet:
     # What to have ready: the board, sockets, connectors and wire.
     perfboard = layout.board_type == BoardType.PERFBOARD
     kind = BOARD_NAMES[layout.board_type]
-    shelf = f" (Shelf-help item {layout.shelf_item_id})" if layout.shelf_item_id else ""
+    shelf = ""
+    if settings.shelf_help and layout.shelf_item_id:
+        shelf = f" (Shelf-help item {layout.shelf_item_id})"
     shopping = [f"{kind}, {layout.strips} × {layout.holes} holes, {pitch:g} mm pitch{shelf}"]
     headers: dict[int, int] = {}
     for lp in layout.parts:

@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/page-header'
 import { TagChips } from '@/components/tag-chips'
 import { Button } from '@/components/ui/button'
 import { plural, timeAgo } from '@/lib/format'
+import { useShelfHelp } from '@/lib/use-shelf-help'
 import { CheckCounts } from './checks-bar'
 import { NewDesignDialog } from './new-design-dialog'
 
@@ -23,6 +24,7 @@ const newDesignButton = (
 )
 
 function DesignRow({ design }: { design: DesignSummary }) {
+  const shelfHelp = useShelfHelp()
   return (
     <Link
       to={`/designs/${design.id}`}
@@ -34,7 +36,7 @@ function DesignRow({ design }: { design: DesignSummary }) {
           <span>{plural(design.part_count, 'part')}</span>
           <span>·</span>
           <span>changed {timeAgo(design.updated_at)}</span>
-          {design.shelf_project_id !== null && (
+          {shelfHelp && design.shelf_project_id !== null && (
             <span
               className="flex items-center gap-0.5"
               title={`Linked to Shelf-help project ${design.shelf_project_id}`}

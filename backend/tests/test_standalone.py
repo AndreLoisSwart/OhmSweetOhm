@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from app.core.config import REPO_DIR, settings
 from app.core.db import get_session
 from app.main import create_app
+from app.modules.mcp.server import instructions
 
 PC = ("127.0.0.1", 50000)
 APP = "http://127.0.0.1:8097"
@@ -106,3 +107,42 @@ def test_the_add_on_checks_neither(api):
     """HA proxies under its own names, so these checks would break it."""
     headers = {"host": "homeassistant.local:8123", "origin": "http://homeassistant.local:8123"}
     assert api.post("/api/designs", json={"name": "X"}, headers=headers).status_code in (200, 201)
+
+
+def test_instructions_with_shelf_help_are_unchanged():
+    text = instructions(shelf_help=True)
+    assert not re.search(r"\{\{|\}\}|\[\[|\]\]", text)
+    assert "also find or create its Shelf-help\n  item and store the id.\n" in text
+    assert "look them up, suggest one that's in stock and fits, ask the user the size" in text
+    assert "ask the user\n  which types" not in text and "doesn't have" not in text
+
+
+def test_instructions_without_shelf_help():
+    text = instructions(shelf_help=False)
+    assert not re.search(r"\{\{|\}\}|\[\[|\]\]", text)
+    assert text.count("Shelf-help") == 1  # only to say it isn't there
+    assert "- Search before creating a part.\n- Ground pins" in text
+    assert "ask the user\n  which types they have and propose those.\n- On a perfboard" in text
+    assert all(line.startswith(("- ", "  ")) for line in text.split("\n\n", 1)[1].splitlines())
+
+
+def test_mcp_gives_the_instructions_without_shelf_help(standalone):
+    params = {
+        "protocolVersion": "2025-06-18",
+        "capabilities": {},
+        "clientInfo": {"name": "test", "version": "1"},
+    }
+    body = {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": params}
+    res = standalone.post("/mcp", json=body, headers=MCP_HEADERS)
+    assert res.json()["result"]["instructions"] == instructions(shelf_help=False)
+
+
+def test_build_sheet_leaves_shelf_help_out(standalone):
+    """Even when a linked design came from a database that had it."""
+    design = standalone.post("/api/designs", json={"name": "Lamp"}).json()
+    layout = standalone.post(
+        f"/api/designs/{design['id']}/layouts",
+        json={"name": "v1", "board_type": "stripboard", "shelf_item_id": 12},
+    ).json()
+    sheet = standalone.get(f"/api/layouts/{layout['id']}/build-sheet").json()
+    assert sheet["shopping"][0] == "Stripboard, 24 × 37 holes, 2.54 mm pitch"

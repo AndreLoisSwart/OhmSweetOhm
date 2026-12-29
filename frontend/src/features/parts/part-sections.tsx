@@ -17,6 +17,7 @@ import { NativeSelect } from '@/components/native-select'
 import { Button } from '@/components/ui/button'
 import { TagEditor } from '@/features/tags/tag-editor'
 import { useAutosave } from '@/lib/use-autosave'
+import { useShelfHelp } from '@/lib/use-shelf-help'
 import { UnverifiedBadge } from './badges'
 import {
   formatAddresses,
@@ -89,6 +90,7 @@ export function VerifyNotice({ part, save, className }: SectionProps) {
 
 /** Everything about the part but its pins, footprint and notes. Each field saves itself. */
 export function PartFields({ part, save, className }: SectionProps) {
+  const shelfHelp = useShelfHelp()
   return (
     <div className={cn('grid gap-x-12 gap-y-8 lg:grid-cols-2', className)}>
       <dl className="grid content-start gap-x-6 gap-y-4 sm:grid-cols-[8rem_1fr]">
@@ -207,19 +209,21 @@ export function PartFields({ part, save, className }: SectionProps) {
         <Field label="Tags">
           <TagEditor value={part.tags} onChange={(tag_ids) => save({ tag_ids })} />
         </Field>
-        <Field label="Shelf-help item" htmlFor="part-shelf">
-          <CommitInput
-            id="part-shelf"
-            value={part.shelf_item_id}
-            format={(id) => (id === null ? '' : String(id))}
-            parse={parseOptionalId}
-            onSave={(shelf_item_id) => save({ shelf_item_id })}
-            inputMode="numeric"
-            placeholder="Item id"
-            title="The matching item in Shelf-help. Claude uses it to cross-reference stock."
-            className="w-28"
-          />
-        </Field>
+        {shelfHelp && (
+          <Field label="Shelf-help item" htmlFor="part-shelf">
+            <CommitInput
+              id="part-shelf"
+              value={part.shelf_item_id}
+              format={(id) => (id === null ? '' : String(id))}
+              parse={parseOptionalId}
+              onSave={(shelf_item_id) => save({ shelf_item_id })}
+              inputMode="numeric"
+              placeholder="Item id"
+              title="The matching item in Shelf-help. Claude uses it to cross-reference stock."
+              className="w-28"
+            />
+          </Field>
+        )}
         <Field label="Wokwi type" htmlFor="part-wokwi">
           <CommitInput
             id="part-wokwi"

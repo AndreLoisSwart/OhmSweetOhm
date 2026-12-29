@@ -65,6 +65,7 @@ The setup is the same as Shelf-help's and has been proven there.
 
 ## Shelf-help integration
 
+- **Can be switched off:** `OHM_SHELF_HELP=false` hides the ids on every screen, on the build sheet and in the MCP instructions (docs/standalone.md). In the frontend, `useShelfHelp()` says which.
 - **Parts:** a part may store `shelf_item_id`.
 - **Designs:** a design may store `shelf_project_id`.
 - **Phase 1: Claude makes the link.** The apps never call each other. Claude reads a design here, checks stock and projects through Shelf-help's MCP, and creates "need" items there for missing parts. This keeps both apps' locked-down access model intact.

@@ -1,6 +1,7 @@
 import { Archive, ChevronDown, CircuitBoard, Plus, Workflow } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useShelfHelp } from '@/lib/use-shelf-help'
 import { cn } from '@/lib/utils'
 import { useCreateLayout, useListLayouts } from '@/api/generated/layouts/layouts'
 import type { BoardType, LayoutSummary } from '@/api/generated/model'
@@ -58,6 +59,7 @@ function NewLayoutDialog({
   const [strips, setStrips] = useState('')
   const [holes, setHoles] = useState('')
   const [shelf, setShelf] = useState('')
+  const shelfHelp = useShelfHelp()
   const [doubleSided, setDoubleSided] = useState(false)
   const create = useCreateLayout()
   const board = BOARDS.find((b) => b.type === type)!
@@ -175,19 +177,21 @@ function NewLayoutDialog({
             Name
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={fallback} />
           </label>
-          <label className="grid gap-1 text-sm">
-            Shelf-help item
-            <Input
-              value={shelf}
-              onChange={(e) => setShelf(e.target.value)}
-              inputMode="numeric"
-              placeholder="Optional: the board on your shelf"
-              aria-invalid={'error' in shelfId}
-            />
-            {'error' in shelfId && (
-              <span className="text-xs text-destructive">{shelfId.error}</span>
-            )}
-          </label>
+          {shelfHelp && (
+            <label className="grid gap-1 text-sm">
+              Shelf-help item
+              <Input
+                value={shelf}
+                onChange={(e) => setShelf(e.target.value)}
+                inputMode="numeric"
+                placeholder="Optional: the board on your shelf"
+                aria-invalid={'error' in shelfId}
+              />
+              {'error' in shelfId && (
+                <span className="text-xs text-destructive">{shelfId.error}</span>
+              )}
+            </label>
+          )}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel

@@ -21,6 +21,7 @@ import { UnverifiedBadge } from '@/features/parts/badges'
 import { pinColor, powerRole } from '@/features/parts/card/pin-style'
 import { parseOptionalId } from '@/features/parts/fields'
 import { TagEditor } from '@/features/tags/tag-editor'
+import { useShelfHelp } from '@/lib/use-shelf-help'
 import { BoardsContext } from './canvas/context'
 import { HighlightContext, usePinnedNet, usePinnedTrace } from './canvas/highlight'
 import { describeNet, netsByPin, powerNote, turned } from './canvas/model'
@@ -373,6 +374,7 @@ function DesignInspector({
   readOnly: boolean
   onDelete: () => void
 }) {
+  const shelfHelp = useShelfHelp()
   const save = (data: Parameters<DesignActions['updateDesign']>[0]) =>
     quietly(actions.updateDesign(data))
   return (
@@ -397,18 +399,20 @@ function DesignInspector({
           <Section title="Tags">
             <TagEditor value={design.tags} onChange={(tag_ids) => save({ tag_ids })} />
           </Section>
-          <Section title="Shelf-help project">
-            <CommitInput
-              value={design.shelf_project_id}
-              format={(id) => (id === null ? '' : String(id))}
-              parse={parseOptionalId}
-              onSave={(shelf_project_id) => save({ shelf_project_id })}
-              inputMode="numeric"
-              placeholder="Project id"
-              aria-label="Shelf-help project id"
-              className="w-28"
-            />
-          </Section>
+          {shelfHelp && (
+            <Section title="Shelf-help project">
+              <CommitInput
+                value={design.shelf_project_id}
+                format={(id) => (id === null ? '' : String(id))}
+                parse={parseOptionalId}
+                onSave={(shelf_project_id) => save({ shelf_project_id })}
+                inputMode="numeric"
+                placeholder="Project id"
+                aria-label="Shelf-help project id"
+                className="w-28"
+              />
+            </Section>
+          )}
           <Section title="Firmware">
             <div className="flex items-center gap-1">
               <CommitInput

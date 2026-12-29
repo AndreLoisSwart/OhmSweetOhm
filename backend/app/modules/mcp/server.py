@@ -12,6 +12,7 @@ sees what the app shows. On top of those, for Claude:
 
 import functools
 import inspect
+import re
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import datetime
@@ -23,6 +24,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import ConflictError, NotFoundError
 from app.modules.checks.schemas import CheckSummary, DesignChecks
 from app.modules.checks.service import run_checks
@@ -77,21 +79,22 @@ from app.modules.parts.schemas import (
 from app.modules.tags import service as tags
 from app.modules.tags.schemas import TagCreate, TagOut, TagRef
 
-INSTRUCTIONS = """\
+# {{…}} is only for users with Shelf-help, [[…]] only for those without: instructions().
+_INSTRUCTIONS = """\
 Ohm Sweet Ohm is the user's electronics workbench: a library of off-the-shelf modules
 (parts with pins) and designs (wiring diagrams of placed parts and pin-to-pin wires).
-Shelf-help, a separate server, holds stock (have/low/out/need) and projects; parts and
+{{Shelf-help, a separate server, holds stock (have/low/out/need) and projects; parts and
 designs carry Shelf-help ids (shelf_item_id, shelf_project_id).
-
+}}
 - Refer to pins as `ref.PIN`, e.g. `esp.GPIO21`. Use the exact pin names from get_part.
 - Run check_design after changing a design, and fix the errors or explain them.
 - Parts you create are unverified. Take pinouts from the datasheet or the maker's page,
   say where they came from in the part's notes (append_part_notes), and ask the user to
   check them. Changing a part's pins makes it unverified again.
-- Search before creating a part. When adding one, also find or create its Shelf-help
+- Search before creating a part.{{ When adding one, also find or create its Shelf-help
   item and store the id.
 - This app can't see Shelf-help, so it can't check Shelf-help ids: look each one up with
-  the Shelf-help tools before storing it. 0 unlinks.
+  the Shelf-help tools before storing it. 0 unlinks.}}
 - Ground pins of a part are joined inside it, and so are pins sharing a tie (two 3V3 pins
   tied "3V3"); nets include them. Set tie when creating parts with repeated supply pins.
 - Footprints are in mm: each pin's hole (x_mm, y_mm) from the part's origin, usually
@@ -127,16 +130,16 @@ designs carry Shelf-help ids (shelf_item_id, shelf_project_id).
   and update code that used changed or removed constants.
 - Part kind actuator means the board drives it (LED, relay, buzzer, servo); buttons and
   switches are inputs, never actuators (the bring-up sketch drives actuator pins).
-- "Do I have what this design needs?": look up each part's Shelf-help item. Offer to mark
+{{- "Do I have what this design needs?": look up each part's Shelf-help item. Offer to mark
   missing ones as need.
-- Protoboard layouts lay a design's parts out on a physical board (stripboard, the
+}}- Protoboard layouts lay a design's parts out on a physical board (stripboard, the
   breadboard pattern, or perfboard with a pad per hole). The design owns the
   connections; a layout only places parts and adds cuts, jumpers and connectors, and
   its checks say where the board and the design disagree. Positions are the board's
   labels: strip letter and hole number (C14).
-- Boards are Shelf-help items tagged protoboard, one per size. Before create_layout,
-  look them up, suggest one that's in stock and fits, ask the user the size of the
-  piece they'll use, and store its id (shelf_item_id).
+- {{Boards are Shelf-help items tagged protoboard, one per size. }}Before create_layout,
+  {{look them up, suggest one that's in stock and fits, }}ask the user the size of the
+  piece they'll use{{, and store its id (shelf_item_id)}}.
 - Resizing a layout (update_layout strips, holes) keeps A1 fixed: strips come and go at
   the bottom, holes at the right, and nothing moves. A shrink that would strand
   anything is refused with what's in the way and the smallest size that fits.
@@ -158,9 +161,11 @@ designs carry Shelf-help ids (shelf_item_id, shelf_project_id).
 - Connectors have housings bigger than their pins (`=` in the picture): neighbours may
   touch but not overlap, so two JST-XH in a row need a free hole between them. Rotation
   sets which way a connector faces (down the board at 0); turn screw terminals so their
-  wires (`~`) go in at the board's edge. Before adding connectors, look up the types the
+  wires (`~`) go in at the board's edge. Before adding connectors, {{look up the types the
   user has in Shelf-help and propose those.
-- On a perfboard there are no strips or cuts: join pins with add_traces (along a row or
+}}[[ask the user
+  which types they have and propose those.
+]]- On a perfboard there are no strips or cuts: join pins with add_traces (along a row or
   down a column, joining every pad on the way; bend a path with traces sharing an end)
   and use jumpers, which join only their ends, to hop over other nets. Keep traces and
   bare bottom jumpers off other nets' pads. A double-sided perfboard (double_sided) is
@@ -170,7 +175,16 @@ designs carry Shelf-help ids (shelf_item_id, shelf_project_id).
   History in the app. Nothing can be deleted through these tools (parts, pins, designs,
   layouts, tags); ask the user to do that in the app, or archive designs and layouts.
   Notes and descriptions can only be added to.
-"""
+[[- Leave shelf_item_id and shelf_project_id empty, whatever a tool says about them: they
+  link to Shelf-help, another app, which this user doesn't have.
+]]"""
+
+
+def instructions(shelf_help: bool) -> str:
+    dropped = r"\[\[.*?\]\]" if shelf_help else r"\{\{.*?\}\}"
+    text = re.sub(dropped, "", _INSTRUCTIONS, flags=re.DOTALL)
+    return re.sub(r"\{\{|\}\}|\[\[|\]\]", "", text)
+
 
 READ = ToolAnnotations(readOnlyHint=True)
 WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
@@ -392,7 +406,7 @@ def _listed(items: list[str], limit: int = 3) -> str:
 
 
 def build_server(open_session: SessionOpener) -> MCPServer:
-    server = MCPServer(name="Ohm Sweet Ohm", instructions=INSTRUCTIONS)
+    server = MCPServer(name="Ohm Sweet Ohm", instructions=instructions(settings.shelf_help))
 
     def tool(annotations: ToolAnnotations):
         """Registers a tool, its docstring (without code indentation) as the description."""

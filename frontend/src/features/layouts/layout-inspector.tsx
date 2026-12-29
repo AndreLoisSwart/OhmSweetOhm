@@ -29,6 +29,7 @@ import { ArchiveToggle } from '@/features/designs/archive-toggle'
 import { QuickLookButton } from '@/features/designs/inspector'
 import { quietly } from '@/features/designs/use-design-actions'
 import { parseOptionalId } from '@/features/parts/fields'
+import { useShelfHelp } from '@/lib/use-shelf-help'
 import { type Cell, nextRotation } from './board/geometry'
 import { middleOf, turnJumper } from './board/jumper-move'
 import { boardName, isFixed } from './boards'
@@ -235,6 +236,7 @@ function LayoutDetails({
 }) {
   const s = layout.stats
   const [resizing, setResizing] = useState(false)
+  const shelfHelp = useShelfHelp()
   const size = `${boardName(layout.board_type)}, ${layout.strips} × ${layout.holes}`
   const rows: [string, ReactNode][] = [
     [
@@ -290,24 +292,28 @@ function LayoutDetails({
         `${layout.pitch_mm} mm`
       ),
     ],
-    [
-      'Shelf-help item',
-      readOnly ? (
-        (layout.shelf_item_id ?? '—')
-      ) : (
-        <CommitInput
-          aria-label="Shelf-help item"
-          value={layout.shelf_item_id}
-          format={(id) => (id === null ? '' : String(id))}
-          parse={parseOptionalId}
-          onSave={(shelf_item_id) => quietly(actions.update({ shelf_item_id }))}
-          inputMode="numeric"
-          placeholder="Item id"
-          title="The board on your shelf, in Shelf-help. Claude uses it to check stock."
-          className="h-7 w-24"
-        />
-      ),
-    ],
+    ...(shelfHelp
+      ? [
+          [
+            'Shelf-help item',
+            readOnly ? (
+              (layout.shelf_item_id ?? '—')
+            ) : (
+              <CommitInput
+                aria-label="Shelf-help item"
+                value={layout.shelf_item_id}
+                format={(id) => (id === null ? '' : String(id))}
+                parse={parseOptionalId}
+                onSave={(shelf_item_id) => quietly(actions.update({ shelf_item_id }))}
+                inputMode="numeric"
+                placeholder="Item id"
+                title="The board on your shelf, in Shelf-help. Claude uses it to check stock."
+                className="h-7 w-24"
+              />
+            ),
+          ] as [string, ReactNode],
+        ]
+      : []),
     ['Parts', `${s.on_board} on, ${s.off_board} off, ${s.not_placed} not placed`],
     ['Still to join', s.missing],
     ['Cuts', s.cuts],

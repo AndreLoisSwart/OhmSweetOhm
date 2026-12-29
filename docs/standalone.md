@@ -66,9 +66,9 @@ To try it in dev, build the frontend and open the backend directly: `OHM_STANDAL
 
 **Done when:** tests cover a foreign Host, a foreign Origin, a file upload from another site and a normal MCP call, and add-on access tests pass unchanged.
 
-### 3. Screens without Home Assistant or Shelf-help
+### 3. Screens without Home Assistant or Shelf-help (built 2026-12-29)
 - With `shelf_help` off, hide its ids and badges (designs page, design inspector, part page, new layout form, layout inspector) and the build sheet's Shelf-help text. The columns stay, so no migration.
-- Leave the Shelf-help lines out of the MCP instructions and say to leave `shelf_*` fields empty. The tools keep the same arguments.
+- Leave the Shelf-help lines out of the MCP instructions and say to leave `shelf_*` fields empty. The tools keep the same arguments. In `mcp/server.py`, `{{…}}` marks text only for users with Shelf-help and `[[…]]` text only for those without.
 
 **Done when:** no screen but the connection page (step 4) mentions Home Assistant or Shelf-help in standalone.
 
