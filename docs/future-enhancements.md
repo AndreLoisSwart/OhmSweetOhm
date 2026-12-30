@@ -523,7 +523,7 @@ To do (added 2026-11-10), still to be discussed:
 
 The first version is planned in [standalone.md](standalone.md). Discussed 2026-12-01 for after it:
 
-- **One-click updates:** the backend checks GitHub's latest release once a day (switchable off; off in add-on mode, where the add-on store shows updates) and shows a banner with release notes and **Update**. The app exits with an "update requested" code and the launcher downloads and checks the zip, unpacks it beside the old one (`versions/vX.Y.Z`), then backs up and migrates as in standalone.md. On any failure it restores the backup and stays on the old version; otherwise it switches over and reopens the browser.
+- **One-click updates** (the notice part is built, in the browser: standalone.md, Update notice): the backend checks GitHub's latest release once a day (switchable off; off in add-on mode, where the add-on store shows updates) and shows a banner with release notes and **Update**. The app exits with an "update requested" code and the launcher downloads and checks the zip, unpacks it beside the old one (`versions/vX.Y.Z`), then backs up and migrates as in standalone.md. On any failure it restores the backup and stays on the old version; otherwise it switches over and reopens the browser.
 - **Docker image on GHCR:** for those who prefer it; could serve the add-on too.
 - **Contributions:** no PRs; Issues welcome. Details to settle then.
 - **Other AI assistants over MCP, further:** the client picker and generic wording are in standalone.md (step 4). Later: move essential rules from the server instructions into the descriptions of the tools they govern (some clients ignore instructions), and offer a smaller tool set for small or local models.

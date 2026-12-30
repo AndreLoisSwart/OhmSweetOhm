@@ -10,7 +10,7 @@ For friends on Windows and Mac who are comfortable installing `uv`. Linux works 
 - **Use it:** a terminal window runs the app and the browser opens on `http://127.0.0.1:8097`. Closing the window stops it.
 - **Update it:** unpack the new zip and start that one. Data lives elsewhere, so it carries over, and the database is backed up before it is changed.
 
-Not in it: one-click updates, an update banner, the Shelf-help link, a smaller tool set, a Docker image, a native installer, code signing, HACS.
+Not in it: one-click updates (an update notice was added 2026-12-30, below), the Shelf-help link, a smaller tool set, a Docker image, a native installer, code signing, HACS.
 
 ## Decisions
 
@@ -35,6 +35,17 @@ There is one `main` branch and one app, so nothing is ported or merged between v
 - **Tests cover both modes** on every push.
 - **Never tag half-finished work.** Migrations count as released once they're on `main`, as HA has run them.
 - **Release notes** list what changed since the last tag, in plain words, leaving out HA-only changes.
+
+## Update notice (built 2026-12-30)
+
+Standalone only: a line at the top of the app when GitHub has a newer release, with links to what's new and to the zip. Hiding it lasts until the release after. Nothing is downloaded or installed by itself.
+
+- **The browser asks, not the backend** (`frontend/src/lib/updates.ts`), so it goes through whatever proxy a work PC uses. At most one request a day per browser, answered or not; when offline it says nothing.
+- **Nothing is sent** about the user or the app: no cookies, no page address, no version. GitHub does see the internet address.
+- **Links are built from the version number,** never taken from the answer, and only a plain `vX.Y.Z` tag counts. GitHub's "latest release" leaves out drafts and pre-releases.
+- **On by default,** switched off in Settings → Updates. The switch is per browser, like the theme.
+- The release must keep its tag (`v<version>`) and zip name (`OhmSweetOhm-v<version>.zip`), or the links break.
+- 0.5.0 doesn't have it, so the update after that is found by hand.
 
 ## Shelf-help later
 

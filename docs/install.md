@@ -87,6 +87,8 @@ The assistant must run on the same PC, and the app must be running. An assistant
 
 ## Update
 
+From version 0.7.0 on, a line at the top of the app tells you when a new version is out, with a link to download it. For this the app asks GitHub at most once a day. Nothing about you or your designs is sent, though GitHub sees your internet address, as any website does. You can switch it off in Settings → Updates. Nothing is installed by itself:
+
 1. Stop the app by closing its terminal window.
 2. Download the new zip and unpack it next to the old folder.
 3. Start the new one, as you did the first time. The same warnings appear again, because these are new files.

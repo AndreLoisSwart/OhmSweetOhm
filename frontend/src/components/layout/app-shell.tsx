@@ -8,6 +8,7 @@ import { ConnectionBanner } from './connection-banner'
 import { type PageWidth, PageWidthContext } from './page-width'
 import { Sidebar } from './sidebar'
 import { TopBar } from './top-bar'
+import { UpdateNotice } from './update-notice'
 
 // Desktop: sidebar. Mobile: top bar plus bottom bar.
 export function AppShell() {
@@ -21,6 +22,7 @@ export function AppShell() {
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar />
           <ConnectionBanner />
+          <UpdateNotice />
           <main
             className={cn(
               'mx-auto w-full flex-1',
