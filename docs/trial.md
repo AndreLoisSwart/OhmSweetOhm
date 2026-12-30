@@ -16,6 +16,8 @@ Step 9 of [standalone.md](standalone.md): one friend on Windows and one on a Mac
 >
 > Once it runs: add the starter parts, make a small design with a few parts and wires, close the app, start it again and check that your design is still there. Keep it: I'll send you an update later, to see if it survives that.
 
+On a work computer they need their employer's OK first. The guide's *Everything in one folder* is easiest to remove afterwards, but it skips the double click and the system's warnings, so that part of the guide then stays untested: note it in the table, and try to find someone else for it.
+
 ## Round 1: install
 
 | Check | Windows | Mac |

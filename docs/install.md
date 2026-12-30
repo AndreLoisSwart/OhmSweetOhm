@@ -4,7 +4,7 @@ For Windows, Mac and Linux, without Home Assistant. The app runs on your PC and 
 
 You need internet for the download and the first start. After that the app works offline.
 
-**On this page:** [Windows](#windows) · [Mac](#mac) · [Linux](#linux) · [Using it](#using-it) · [Connect an AI assistant](#connect-an-ai-assistant) · [Update](#update) · [Your data and backups](#your-data-and-backups) · [Remove it](#remove-it) · [Problems](#problems)
+**On this page:** [Windows](#windows) · [Mac](#mac) · [Linux](#linux) · [Everything in one folder](#everything-in-one-folder) · [Using it](#using-it) · [Connect an AI assistant](#connect-an-ai-assistant) · [Update](#update) · [Your data and backups](#your-data-and-backups) · [Remove it](#remove-it) · [Problems](#problems)
 
 ## Windows
 
@@ -45,6 +45,27 @@ From then on a double click is enough, until you install a new version.
 1. Install uv: `curl -LsSf https://astral.sh/uv/install.sh | sh`, or from your package manager.
 2. Download the zip from the [releases page](https://github.com/AndreLoisSwart/OhmSweetOhm/releases) and unpack it.
 3. Run `./ohm.sh` in the unpacked folder.
+
+## Everything in one folder
+
+For Mac and Linux. Everything goes in one folder in your home folder, uv and your designs included, so removing it all is deleting that folder. Handy for trying the app, or on a computer that isn't only yours. **On a work computer, ask your employer first** whether you may run it.
+
+1. Paste this into Terminal. It makes the folder `ohm-trial` and puts uv in it, leaving the rest of your system alone:
+
+   ```bash
+   mkdir -p ~/ohm-trial && curl -LsSf https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="$HOME/ohm-trial/uv" sh
+   ```
+
+2. Download the zip from the [releases page](https://github.com/AndreLoisSwart/OhmSweetOhm/releases) and move the unpacked folder into `ohm-trial`.
+3. Start the app with this, every time. Change `v0.5.0` to the version you have:
+
+   ```bash
+   cd ~/ohm-trial && PATH="$PWD/uv:$PATH" UV_CACHE_DIR="$PWD/cache" UV_PYTHON_INSTALL_DIR="$PWD/python" OHM_DATA_DIR="$PWD/data" sh OhmSweetOhm-v0.5.0/ohm.sh
+   ```
+
+Always start it this way: a double click would use the usual folders instead, and your designs wouldn't be there. They are in `ohm-trial/data`, so that's the folder to back up.
+
+**To update,** put the new version's folder next to the old one and use its number in the command. **To remove it,** close the app and delete `ohm-trial`. If you connected an AI assistant, take `ohm-sweet-ohm` out of its settings too.
 
 ## Using it
 
@@ -93,9 +114,40 @@ Parts, designs, layouts and attachments are all in one folder:
 
 ## Remove it
 
+If you put [everything in one folder](#everything-in-one-folder), just delete that folder. Otherwise:
+
 1. Stop the app and delete its folder.
-2. Delete the data folder above, if you don't want to keep your designs.
-3. If nothing else on your PC uses uv, run `uv cache clean` in a terminal to free the space of the packages it fetched, then [remove uv](https://docs.astral.sh/uv/getting-started/installation/#uninstallation).
+2. Delete the [data folder](#your-data-and-backups), if you don't want to keep your designs. This can't be undone.
+3. If you connected an AI assistant, take `ohm-sweet-ohm` out of its settings.
+4. Remove uv, with the Python and packages it fetched. **Skip this if you use uv for anything else.**
+
+**uv on Windows.** Paste these into Terminal, one at a time:
+
+```powershell
+uv cache clean
+```
+
+```powershell
+Remove-Item -Recurse (uv python dir)
+```
+
+```powershell
+winget uninstall --id=astral-sh.uv -e
+```
+
+**uv on Mac and Linux.** Paste this into Terminal:
+
+```bash
+rm -rf ~/.cache/uv ~/.local/share/uv ~/.config/uv ~/.local/bin/uv ~/.local/bin/uvx
+```
+
+With Homebrew, run `brew uninstall uv` as well. Otherwise, uv's installer also added a line to some of your Terminal's startup files. This shows where it is:
+
+```bash
+grep -n '.local/bin/env' ~/.zshrc ~/.zshenv ~/.profile ~/.bashrc ~/.bash_profile ~/.bash_login 2>/dev/null
+```
+
+The line does no harm if you leave it. To remove it, delete it from each file listed, and only then delete `~/.local/bin/env` and `~/.local/bin/env.fish`: without those files, a line left behind shows an error in every new Terminal window. Some other tools add the same line, so leave it if you're not sure.
 
 ## Problems
 
