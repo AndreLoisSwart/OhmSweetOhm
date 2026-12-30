@@ -338,3 +338,88 @@ def test_an_input_only_pin_of_a_5v_part_drives_nothing(bench):
     bench.wire(("esp.GPIO5", "sonar.TRIG"), ("esp.GPIO18", "sonar.ECHO"))
     [result] = bench.results("overvoltage")
     assert result["pins"] == ["esp.GPIO18", "sonar.ECHO"]
+
+
+def ac(name, voltage=230):
+    return (name, "ac", {"voltage": voltage} if voltage else {})
+
+
+def test_ac_mixed(bench):
+    bench.part("tr", ac("L"), ac("N"), kind="power")
+    bench.part("esp", "GPIO4", ("5V", "power_in", {"voltage": 5}), kind="board")
+    bench.part("ina", ("VIN", "other", {"voltage": 26}))
+    bench.wire(("tr.L", "esp.GPIO4"), ("tr.N", "ina.VIN"))
+    first, second = bench.results("ac_mixed")
+    assert first["severity"] == "error"
+    assert set(first["pins"]) == {"tr.L", "esp.GPIO4"}
+    assert set(second["pins"]) == {"tr.N", "ina.VIN"}
+
+
+def test_ac_may_go_through_contacts_and_fuses(bench):
+    bench.part("tr", ac("L"), ac("N"), kind="power")
+    bench.part("plug", ac("L", 240), ac("N", 240), kind="power")
+    bench.part("relay", ("COM", "other"), ("NO", "other"))
+    bench.part("fuse", "A", "B", kind="passive")
+    bench.wire(
+        ("plug.L", "fuse.A"), ("fuse.B", "relay.COM"), ("relay.NO", "tr.L"), ("plug.N", "tr.N")
+    )
+    found = {r["id"] for r in bench.results()}
+    assert not found & {"ac_mixed", "ac_short", "ac_voltage", "overvoltage"}
+
+
+def test_ac_short(bench):
+    bench.part("tr", ac("L"), ac("N"), kind="power")
+    bench.part("term", ("A", "other"))
+    bench.wire(("tr.L", "term.A"), ("tr.N", "term.A"))
+    [result] = bench.results("ac_short")
+    assert set(result["pins"]) == {"tr.L", "tr.N"}
+
+
+def test_ac_pins_with_one_tie_are_no_short(bench):
+    tied = {"voltage": 230, "tie": "L"}
+    bench.part("block", ("L1", "ac", tied), ("L2", "ac", tied))
+    bench.part("tr", ac("L"))
+    bench.wire(("block.L1", "tr.L"), ("block.L2", "tr.L"))
+    assert not bench.results("ac_short")
+
+
+def test_ac_voltage(bench):
+    bench.part("plug", ac("L"), kind="power")
+    bench.part("tr", ac("S1", 12), kind="power")
+    bench.wire(("plug.L", "tr.S1"))
+    [result] = bench.results("ac_voltage")
+    assert "230 V AC" in result["message"] and "12 V AC" in result["message"]
+
+
+@pytest.mark.parametrize(
+    ("voltage", "fires"), [(230, True), (None, True), (50, False), (12, False)]
+)
+def test_mains(bench, voltage, fires):
+    bench.part("tr", ac("L", voltage), ac("N", voltage), kind="power")
+    results = bench.results("mains")
+    assert len(results) == fires
+    if fires:
+        assert results[0]["severity"] == "warning"
+        assert set(results[0]["pins"]) == {"tr.L", "tr.N"}
+
+
+def test_only_ac_pins_take_mains_voltage(api):
+    def make(name, kind, voltage):
+        pin = {"name": "L", "kind": kind, "side": "left", "voltage": voltage}
+        body = {"name": name, "kind": "power", "pins": [pin]}
+        return api.post("/api/parts", json=body).status_code
+
+    assert make("a", "ac", 230) == 201
+    assert make("b", "ac", 400) == 422
+    assert make("c", "power_in", 230) == 422
+    assert make("d", "power_in", 60) == 201
+
+
+def test_ac_wires_are_brown_and_never_suggested(bench):
+    bench.part("esp", "GPIO4", ("GND", "ground"), kind="board")
+    bench.part("tr", ac("L"), kind="power")
+    bench.part("plug", ac("L"), kind="power")
+    bench.wire(("plug.L", "tr.L"))
+    design = bench.api.get(f"/api/designs/{bench.design['id']}").json()
+    assert design["wires"][0]["color"] == "brown"
+    assert design["nets"][0]["name"] == "L"

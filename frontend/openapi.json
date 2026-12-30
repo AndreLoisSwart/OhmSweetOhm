@@ -7447,7 +7447,7 @@
             "anyOf": [
               {
                 "type": "number",
-                "maximum": 60.0,
+                "maximum": 250.0,
                 "exclusiveMinimum": 0.0
               },
               {
@@ -7545,6 +7545,7 @@
         "enum": [
           "power_out",
           "power_in",
+          "ac",
           "ground",
           "gpio",
           "analog",

@@ -15,7 +15,7 @@ from app.modules.checks.context import Context, CPin
 from app.modules.designs.models import Design, Placement
 from app.modules.parts.models import PartKind, PinFlag, PinKind
 
-NOT_SIGNAL = {PinKind.POWER_OUT, PinKind.POWER_IN, PinKind.GROUND, PinKind.NC}
+NOT_SIGNAL = {PinKind.POWER_OUT, PinKind.POWER_IN, PinKind.GROUND, PinKind.AC, PinKind.NC}
 
 FLAG_NOTES = {
     PinFlag.FLASH: "flash pin, don't use",

@@ -213,6 +213,7 @@ Then it's compared with the design's nets:
 | `off_board_unconnected` | warning | an off-board part's connection with no connector pin |
 | `layout_out_of_date` | warning | a part's footprint changed after it was placed |
 | `too_far` | warning | a part further from the pin it is kept close to than its limit (data-model.md, Keep close) |
+| `mains_on_board` | error | an AC pin above 50 V (or with no voltage), or anything on its net, is on the board or on one of its connectors (added 2026-12-30) |
 | `no_footprint` | error | a part on the board has a pin (not NC) with no hole (added in step 15) |
 | `off_grid` | error | a part's holes aren't on the board's grid (added in step 15) |
 | `connector_off_grid` | error | a connector's pins don't fit the board's hole spacing (added with `pitch_mm`) |

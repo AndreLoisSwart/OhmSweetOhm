@@ -46,7 +46,7 @@ class Net:
 
 
 # A net is named after the first of these it contains, else after its lowest `ref.PIN`.
-NAMING_KINDS = (PinKind.POWER_OUT, PinKind.GROUND, PinKind.POWER_IN)
+NAMING_KINDS = (PinKind.POWER_OUT, PinKind.GROUND, PinKind.POWER_IN, PinKind.AC)
 
 
 def compute_nets(design: Design) -> list[Net]:

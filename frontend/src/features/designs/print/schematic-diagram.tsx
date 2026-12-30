@@ -15,6 +15,7 @@ const MARGIN = 12
 const PIN: Record<string, string> = {
   power: 'oklch(0.6 0.21 27)',
   ground: 'oklch(0.3 0 0)',
+  ac: 'oklch(0.6 0.11 200)',
   i2c: 'oklch(0.56 0.18 255)',
   spi: 'oklch(0.55 0.2 305)',
   uart: 'oklch(0.58 0.15 150)',

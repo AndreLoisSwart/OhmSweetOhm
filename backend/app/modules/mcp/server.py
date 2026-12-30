@@ -128,6 +128,9 @@ designs carry Shelf-help ids (shelf_item_id, shelf_project_id).
   (its header names the design id), run compare_pin_map with the file's text. If the
   design has moved on, tell the user what changed, replace the file with the new one,
   and update code that used changed or removed constants.
+- AC pins (kind ac) are a transformer's windings or a supply module's live and neutral.
+  The checks don't make mains safe: for anything above 50 V AC, tell the user so, never
+  put it on a protoboard or breadboard, and recommend a closed, certified supply.
 - Part kind actuator means the board drives it (LED, relay, buzzer, servo); buttons and
   switches are inputs, never actuators (the bring-up sketch drives actuator pins).
 {{- "Do I have what this design needs?": look up each part's Shelf-help item. Offer to mark
@@ -471,11 +474,13 @@ def build_server(open_session: SessionOpener) -> MCPServer:
         GND2). Name board pins by the chip's GPIO (GPIO21), not the silkscreen (D21).
         A pin's kind is its main role; functions lists alternates (GPIO21: gpio with
         functions ["i2c_sda"]). voltage: what a power pin supplies or needs, or the most a
-        signal pin accepts. i2c_addresses: 7-bit, the default first. Say where the pinout
-        came from in notes_md. Boards: platform and platformio_board (PlatformIO's board
-        id, e.g. esp32dev). libraries: what firmware for the part needs, as PlatformIO
-        specs (`owner/Name@^major.minor`), each limited to some platforms when it only
-        works there (e.g. ESP32Servo on espressif32). Footprint: x_mm and y_mm on each
+        signal pin accepts. Mains or transformer pins (in or out) are kind ac, with their
+        RMS voltage (up to 250; other kinds up to 60). i2c_addresses: 7-bit, the default
+        first. Say where the pinout came from in notes_md. Boards: platform and
+        platformio_board (PlatformIO's board id, e.g. esp32dev). libraries: what firmware
+        for the part needs, as PlatformIO specs (`owner/Name@^major.minor`), each limited
+        to some platforms when it only works there (e.g. ESP32Servo on espressif32).
+        Footprint: x_mm and y_mm on each
         pin and body_mm, or set it afterwards with set_footprint. series: true for a
         two-terminal part a signal passes through (resistor, inductor, ferrite), so the
         canvas can trace a net through it; a part that is just a wire (link, fuse,

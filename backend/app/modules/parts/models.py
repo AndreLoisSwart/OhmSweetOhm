@@ -54,6 +54,8 @@ class Author(StrEnum):
 class PinKind(StrEnum):
     POWER_OUT = "power_out"
     POWER_IN = "power_in"
+    # Alternating current, in or out: a transformer's windings, a supply module's L and N.
+    AC = "ac"
     GROUND = "ground"
     GPIO = "gpio"
     ANALOG = "analog"
@@ -151,6 +153,10 @@ class Part(Base):
         return len(self.pins)
 
 
+# Above this, AC is treated as mains: dangerous to touch, and not for a protoboard.
+SAFE_AC_V = 50
+
+
 class Pin(Base):
     __tablename__ = "pins"
     __table_args__ = (UniqueConstraint("part_id", "name"),)
@@ -162,7 +168,8 @@ class Pin(Base):
     kind: Mapped[PinKind] = mapped_column(str_enum(PinKind, "kind"))
     # Alternate roles, e.g. ESP32 GPIO21 is `gpio` with functions ["i2c_sda"].
     functions: Mapped[list[str]] = mapped_column(JSON, default=list)
-    # What a power pin supplies or needs; the most a signal pin accepts. None: the part's.
+    # What a power pin supplies or needs; the most a signal pin accepts; an AC pin's RMS
+    # voltage. None: the part's (AC: not known, so taken as mains).
     voltage: Mapped[float | None]
     flags: Mapped[list[str]] = mapped_column(JSON, default=list)
     side: Mapped[PinSide] = mapped_column(str_enum(PinSide, "side"))
@@ -180,6 +187,11 @@ class Pin(Base):
     y_mm: Mapped[float | None]
 
     part: Mapped[Part] = relationship(back_populates="pins")
+
+    @property
+    def is_mains(self) -> bool:
+        """An AC pin above the safe extra-low voltage; one with no voltage is taken as mains."""
+        return self.kind == PinKind.AC and (self.voltage is None or self.voltage > SAFE_AC_V)
 
     @property
     def default_code_name(self) -> str | None:

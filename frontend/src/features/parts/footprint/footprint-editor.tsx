@@ -70,6 +70,7 @@ function FootprintPreview({ part, parsed }: { part: PartDetail; parsed: Parsed }
   const w = Math.max(...xs) + pad - minX
   const h = Math.max(...ys) + pad - minY
   const origin = holes[0] ?? { x: 0, y: 0 }
+  const first = holes[0]?.pinId
   // The protoboard's holes, lined up with the first pin.
   const grid: [number, number][] = []
   const startX = origin.x + Math.ceil((minX - origin.x) / PITCH_MM) * PITCH_MM
@@ -113,26 +114,39 @@ function FootprintPreview({ part, parsed }: { part: PartDetail; parsed: Parsed }
           const out = body !== null && !within(hole, body)
           return (
             <g key={hole.pinId}>
+              {off && (
+                <circle
+                  cx={hole.x * PX}
+                  cy={hole.y * PX}
+                  r={1.2 * PX}
+                  fill="none"
+                  className="stroke-amber-500"
+                  strokeWidth={2}
+                />
+              )}
               {out && (
                 <circle
                   cx={hole.x * PX}
                   cy={hole.y * PX}
-                  r={1.3 * PX}
+                  r={(off ? 1.5 : 1.2) * PX}
                   fill="none"
                   className="stroke-destructive"
                   strokeWidth={2}
                 />
               )}
-              <circle
-                cx={hole.x * PX}
-                cy={hole.y * PX}
-                r={0.8 * PX}
-                fill={off ? 'var(--color-amber-500, #f59e0b)' : pinColor(kinds.get(hole.pinId)!)}
+              {/* The first pin is square, as on a circuit board. */}
+              <rect
+                x={(hole.x - 0.8) * PX}
+                y={(hole.y - 0.8) * PX}
+                width={1.6 * PX}
+                height={1.6 * PX}
+                rx={hole.pinId === first ? 1 : 0.8 * PX}
+                fill={pinColor(kinds.get(hole.pinId)!)}
                 className="stroke-background"
                 strokeWidth={2}
               />
               <text
-                x={hole.x * PX + 1.1 * PX}
+                x={(hole.x + (off && out ? 1.8 : off || out ? 1.5 : 1.1)) * PX}
                 y={hole.y * PX + 0.35 * PX}
                 fontSize={0.95 * PX}
                 className="fill-foreground font-mono"
@@ -144,17 +158,18 @@ function FootprintPreview({ part, parsed }: { part: PartDetail; parsed: Parsed }
         })}
       </svg>
       <figcaption className="text-xs text-muted-foreground lg:w-80">
-        Top view, on a {PITCH_MM} mm grid lined up with the first pin.{' '}
+        Top view, on a {PITCH_MM} mm grid lined up with the first pin (square).
+        {holes.length > 0 && ' Colours show the kind of pin.'}{' '}
         {offGrid.length > 0 && (
           <span className="text-amber-700 dark:text-amber-400">
-            Off the grid: {offGrid.map((h) => h.name).join(', ')}. It won&apos;t sit on a protoboard
-            as it is.{' '}
+            Off the grid (ringed in orange): {offGrid.map((h) => h.name).join(', ')}. It won&apos;t
+            sit on a protoboard as it is.{' '}
           </span>
         )}
         {outside.length > 0 && (
           <span className="text-destructive">
-            Outside the outline (ringed): {outside.map((h) => h.name).join(', ')}. Make the outline
-            the board&apos;s real size, or clear it and generate again.
+            Outside the outline (ringed in red): {outside.map((h) => h.name).join(', ')}. Make the
+            outline the board&apos;s real size, or clear it and generate again.
           </span>
         )}
       </figcaption>
@@ -277,6 +292,10 @@ export function FootprintEditor({
 
         <div className="grid gap-1.5">
           <h3 className="text-xs font-medium text-muted-foreground">Holes (mm)</h3>
+          <p className="text-xs text-muted-foreground">
+            x is the distance to the right, y the distance down, seen from above and from the same
+            0, 0 as the outline.
+          </p>
           <ul className="grid gap-1 sm:grid-cols-2">
             {draft.holes.map((hole) => {
               const error = parsed.errors.get(hole.pinId)
@@ -285,18 +304,24 @@ export function FootprintEditor({
                   <span className="w-20 truncate font-mono" title={hole.name}>
                     {hole.name}
                   </span>
-                  <MmInput
-                    value={hole.x}
-                    onChange={(x) => setHole(hole.pinId, { x })}
-                    label={`${hole.name} x`}
-                    invalid={!!error}
-                  />
-                  <MmInput
-                    value={hole.y}
-                    onChange={(y) => setHole(hole.pinId, { y })}
-                    label={`${hole.name} y`}
-                    invalid={!!error}
-                  />
+                  <label className="flex items-center gap-1 font-mono">
+                    x
+                    <MmInput
+                      value={hole.x}
+                      onChange={(x) => setHole(hole.pinId, { x })}
+                      label={`${hole.name} x`}
+                      invalid={!!error}
+                    />
+                  </label>
+                  <label className="flex items-center gap-1 font-mono">
+                    y
+                    <MmInput
+                      value={hole.y}
+                      onChange={(y) => setHole(hole.pinId, { y })}
+                      label={`${hole.name} y`}
+                      invalid={!!error}
+                    />
+                  </label>
                   {error && <span className="basis-full text-destructive">{error}</span>}
                 </li>
               )

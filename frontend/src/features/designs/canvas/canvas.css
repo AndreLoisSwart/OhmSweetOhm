@@ -44,6 +44,9 @@
 .ohm-canvas .pin-handle.pin-ground {
   background: var(--pin-ground);
 }
+.ohm-canvas .pin-handle.pin-ac {
+  background: var(--pin-ac);
+}
 .ohm-canvas .pin-handle.pin-i2c {
   background: var(--pin-i2c);
 }

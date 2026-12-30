@@ -26,7 +26,10 @@ from app.modules.tags.schemas import TagRef
 PinName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40, pattern=r"^[^\s.]+$")
 ]
-Volts = Annotated[float, Field(gt=0, le=60)]
+MAX_DC_V = 60
+Volts = Annotated[float, Field(gt=0, le=MAX_DC_V)]
+# An AC pin goes up to single-phase mains; PinIn holds the other kinds to MAX_DC_V.
+PinVolts = Annotated[float, Field(gt=0, le=250)]
 I2CAddress = Annotated[int, Field(ge=0, le=0x7F)]
 # A number or an identifier, as an Arduino or MicroPython pin is named. Blank clears it.
 CodeName = Annotated[
@@ -110,7 +113,7 @@ class PinIn(BaseModel):
     name: PinName
     kind: PinKind
     functions: list[PinKind] = []
-    voltage: Volts | None = None
+    voltage: PinVolts | None = None
     flags: list[PinFlag] = []
     side: PinSide
     wokwi_name: Annotated[str, StringConstraints(max_length=40)] | None = None
@@ -127,6 +130,14 @@ class PinIn(BaseModel):
 
     _unique_lists = field_validator("functions", "flags")(_unique)
     _optional = field_validator("wokwi_name", "tie", "code_name")(_clean_optional)
+
+    @model_validator(mode="after")
+    def _dc_voltage(self):
+        if self.kind != PinKind.AC and self.voltage is not None and self.voltage > MAX_DC_V:
+            raise ValueError(
+                f"{self.name}: at most {MAX_DC_V} V. Mains and transformer pins are kind ac"
+            )
+        return self
 
     @model_validator(mode="after")
     def _hole(self):

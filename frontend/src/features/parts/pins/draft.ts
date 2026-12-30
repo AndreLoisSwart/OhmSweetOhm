@@ -79,25 +79,47 @@ export function toPinsIn(pins: DraftPin[]): PinIn[] {
 
 const REPEAT = 'Name used twice: number repeats, e.g. GND2'
 
+export interface PinError {
+  /** The field to mark. */
+  field: 'name' | 'voltage' | 'code_name'
+  message: string
+}
+
+export const MAX_DC_V = 60
+export const MAX_AC_V = 250
+
+function voltageError({ kind, voltage }: DraftPin): string | null {
+  if (voltage === null) return null
+  if (!(voltage > 0)) return 'Voltage must be above 0'
+  if (kind === 'ac') return voltage > MAX_AC_V ? `AC voltage: at most ${MAX_AC_V} V` : null
+  return voltage > MAX_DC_V
+    ? `At most ${MAX_DC_V} V. For mains or a transformer, choose the kind AC`
+    : null
+}
+
 /** Problems that would make the server refuse the list, by pin key. */
-export function pinErrors(pins: DraftPin[]): Map<string, string> {
-  const errors = new Map<string, string>()
+export function pinErrors(pins: DraftPin[]): Map<string, PinError> {
+  const errors = new Map<string, PinError>()
+  const badName = (key: string, message: string) => errors.set(key, { field: 'name', message })
   const seen = new Map<string, string>()
   for (const pin of pins) {
     const name = pin.name.trim()
     const lower = name.toLowerCase()
-    if (!name) errors.set(pin.key, 'Needs a name')
-    else if (/[\s.]/.test(name)) errors.set(pin.key, 'No spaces or dots')
-    else if (name.length > 40) errors.set(pin.key, 'At most 40 characters')
+    if (!name) badName(pin.key, 'Needs a name')
+    else if (/[\s.]/.test(name)) badName(pin.key, 'No spaces or dots')
+    else if (name.length > 40) badName(pin.key, 'At most 40 characters')
     else if (seen.has(lower)) {
-      errors.set(pin.key, REPEAT)
-      errors.set(seen.get(lower)!, REPEAT)
+      badName(pin.key, REPEAT)
+      badName(seen.get(lower)!, REPEAT)
     } else seen.set(lower, pin.key)
-    if (pin.voltage !== null && !(pin.voltage > 0 && pin.voltage <= 60) && !errors.has(pin.key))
-      errors.set(pin.key, 'Voltage must be above 0 and at most 60')
+    const voltage = voltageError(pin)
+    if (voltage && !errors.has(pin.key)) errors.set(pin.key, { field: 'voltage', message: voltage })
     const code = pin.code_name?.trim()
     if (code && !/^[A-Za-z0-9_]{1,20}$/.test(code) && !errors.has(pin.key))
-      errors.set(pin.key, 'Code name: letters, digits or _ (up to 20)')
+      errors.set(pin.key, {
+        field: 'code_name',
+        message: 'Code name: letters, digits or _ (up to 20)',
+      })
   }
   return errors
 }
@@ -105,6 +127,7 @@ export function pinErrors(pins: DraftPin[]): Map<string, string> {
 const RULES: [RegExp, PinKind][] = [
   [/^(GND|VSS|AGND|DGND)\d*$/, 'ground'],
   [/^(3V3|3\.3V|5V|VCC|VDD|VIN|V\+|VBAT|VBUS)\d*$/, 'power_in'],
+  [/^(AC\d*|AC_?[LN]|[LN]_?AC|LIVE|NEUTRAL)$/, 'ac'],
   [/^SDA\d*$/, 'i2c_sda'],
   [/^SCL\d*$/, 'i2c_scl'],
   [/^(MOSI|SDI|DIN|COPI)\d*$/, 'spi_mosi'],

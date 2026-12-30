@@ -384,11 +384,13 @@ ROTATION = [
 
 
 def default_color(a: Pin, b: Pin, signal_wires: int) -> WireColor:
-    """Red for power, black for ground, else the next colour in the rotation."""
+    """Red for power, black for ground, brown for AC, else the next in the rotation."""
     if a.kind in POWER or b.kind in POWER:
         return WireColor.RED
     if PinKind.GROUND in (a.kind, b.kind):
         return WireColor.BLACK
+    if PinKind.AC in (a.kind, b.kind):
+        return WireColor.BROWN
     return ROTATION[signal_wires % len(ROTATION)]
 
 

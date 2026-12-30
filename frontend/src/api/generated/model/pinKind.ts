@@ -11,6 +11,7 @@ export type PinKind = typeof PinKind[keyof typeof PinKind];
 export const PinKind = {
   power_out: 'power_out',
   power_in: 'power_in',
+  ac: 'ac',
   ground: 'ground',
   gpio: 'gpio',
   analog: 'analog',

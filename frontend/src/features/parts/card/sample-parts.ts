@@ -4,6 +4,7 @@
 export type PinKind =
   | 'power_out'
   | 'power_in'
+  | 'ac'
   | 'ground'
   | 'gpio'
   | 'analog'

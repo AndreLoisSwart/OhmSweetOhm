@@ -19,6 +19,7 @@ const powerLine = (pin: ShownPin) => {
   const v = pin.voltage !== null ? ` ${pin.voltage} V` : ''
   if (pin.kind === 'power_out') return `Supplies power${v}`
   if (pin.kind === 'power_in') return `Takes power${v}`
+  if (pin.kind === 'ac') return pin.voltage !== null ? `${pin.voltage} V AC` : 'Voltage not set'
   return pin.voltage !== null ? `${pin.voltage} V` : ''
 }
 

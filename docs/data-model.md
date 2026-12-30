@@ -57,7 +57,7 @@ Attachment   id, original_filename, mime_type, size, stored_path, created_at,
 | `Part.kind` | `board`, `sensor`, `display`, `actuator`, `module`, `power`, `passive`, `other` |
 | `Part.logic_voltage` | `3v3`, `5v`, `both` (works at either), `none` (e.g. a buzzer, a battery) |
 | `Part.created_by` / `Revision.author` | `user`, `claude` |
-| `Pin.kind` | `power_out`, `power_in`, `ground`, `gpio`, `analog`, `i2c_sda`, `i2c_scl`, `spi_mosi`, `spi_miso`, `spi_sck`, `spi_cs`, `uart_tx`, `uart_rx`, `enable`, `reset`, `nc`, `other` |
+| `Pin.kind` | `power_out`, `power_in`, `ac`, `ground`, `gpio`, `analog`, `i2c_sda`, `i2c_scl`, `spi_mosi`, `spi_miso`, `spi_sck`, `spi_cs`, `uart_tx`, `uart_rx`, `enable`, `reset`, `nc`, `other` |
 | `Pin.flags` | `input_only`, `strapping`, `flash` (wired to on-board flash, don't use), `adc2` (no analog while WiFi is on), `five_v_tolerant`, `open_drain`, `boot_high`, `boot_low` |
 | `Pin.side` | `left`, `right`, `top`, `bottom` |
 | `Wire.color` | `red`, `black`, `orange`, `yellow`, `green`, `blue`, `purple`, `gray`, `white`, `brown` |
@@ -66,7 +66,8 @@ Attachment   id, original_filename, mime_type, size, stored_path, created_at,
 
 **Parts and pins**
 - **Pin `kind` is the pin's main role; `functions` lists the alternates.** For example, ESP32 GPIO21 is `gpio` with functions `["i2c_sda"]`. The checks use both.
-- **Pin `voltage`** means what a power pin supplies (`power_out`) or needs (`power_in`). For a signal pin it is the highest voltage the pin accepts. When empty, a signal pin takes the part's `logic_voltage`.
+- **Pin `voltage`** means what a power pin supplies (`power_out`) or needs (`power_in`). For a signal pin it is the highest voltage the pin accepts. When empty, a signal pin takes the part's `logic_voltage`. At most 60 V, except on `ac` pins.
+- **AC pins** (2026-12-30): kind `ac` is alternating current, in or out: a transformer's windings, or a supply module's live and neutral. `voltage` is RMS, up to 250 V (single-phase mains). Above 50 V, or with no voltage given, the pin counts as **mains** (`Pin.is_mains`). AC is never a supply or a signal: suggest wiring, the pin map and the bring-up sketch leave it alone. A relay's contacts stay `other`, which may carry AC.
 - **Pin order:** `side` and `position` place the pin on the canvas card, in the order of the real header. The card then reads like the physical board. The card's size is computed from its pins, never stored (see `pages.md`, Canvas spike findings).
 - **Pin names** are unique within a part. Repeated silkscreen names are numbered (`GND`, `GND2`); board pins are named by the chip's GPIO (`GPIO21`), with Wokwi's name in `wokwi_name` where it differs.
 - **Part `kind` `actuator`** means the board drives it: LEDs, relays, buzzers, servos. Buttons and switches are inputs (`other` or `sensor`), never actuators: the bring-up sketch drives actuator and display pins.
@@ -91,7 +92,7 @@ Attachment   id, original_filename, mime_type, size, stored_path, created_at,
   - A wire joins two pins of placements in the same design.
   - A wire from a pin to itself is refused, and so is a second wire between the same two pins (in either direction).
   - A pin can have many wires.
-- **Wire colour:** when none is given, it defaults by pin kind: red for power, black for ground, otherwise the next colour in a fixed rotation (blue, green, yellow, orange, purple, white, brown), counting only the design's signal wires.
+- **Wire colour:** when none is given, it defaults by pin kind: red for power, black for ground, brown for AC, otherwise the next colour in a fixed rotation (blue, green, yellow, orange, purple, white, brown), counting only the design's signal wires.
 - **Series parts:** `series` marks a two-terminal part a signal passes through (resistor, inductor, ferrite). It never joins nets: the two ends stay separate nets, so checks and net names stay electrically true. It only lets the canvas trace a highlight on through the part (pages.md, trace through). A part that is just a wire (removable link, fuse, switch) ties its two pins instead, so the net really does run through it. Capacitors are neither.
 - **Pins joined inside a part:** all of a part's ground pins are one node, and so are its pins with the same `tie` (two 3V3 pins both tied `3V3`). Nets include them once any of them is wired, so a board's GND and GND2 are one net, and a short to either is caught.
 - **Nets** are computed from wires and those joins (union-find) whenever they are read, and never stored. A net is named after its power or ground pin when it has one (`3V3`, `GND`; a `power_out` pin first, then ground, then `power_in`), otherwise after its lowest `ref.PIN`. Two separate nets that would share a name are numbered (`GND`, `GND_2`).

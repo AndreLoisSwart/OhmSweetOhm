@@ -32,7 +32,7 @@ export interface Trace {
 
 export const NO_TRACE: Trace = { pins: new Set(), parts: new Set(), ends: new Map(), hops: [] }
 
-const RAIL_KINDS: ReadonlySet<PinKind> = new Set(['ground', 'power_out', 'power_in'])
+const RAIL_KINDS: ReadonlySet<PinKind> = new Set(['ground', 'power_out', 'power_in', 'ac'])
 
 /** A tracer for this design: from the highlighted pins to what lies through series parts. */
 export function makeTracer(design: DesignDetail): (start: string[]) => Trace {

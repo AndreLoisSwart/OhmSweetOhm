@@ -500,6 +500,35 @@ def _keep_close(board: Board) -> list[Result]:
     return out
 
 
+def _mains(board: Board) -> list[Result]:
+    """Mains on the board: an AC pin above 50 V (or with no voltage) soldered in or on a
+    connector, or anything else on such a pin's net, e.g. a relay's contacts. One result
+    per net. Copper this close together isn't made for it."""
+    mains = {
+        f"{p.ref}.{pin.name}"
+        for p in board.design.placements
+        for pin in p.part.pins
+        if pin.is_mains
+    }
+    nets = {board.net_of[key] for key in mains}
+    here: dict[str, list[str]] = {}
+    for key in board.present:
+        if board.net_of[key] in nets:
+            here.setdefault(board.net_of[key], []).append(key)
+    return [
+        Result(
+            "mains_on_board",
+            Severity.ERROR,
+            f"{', '.join(sorted(keys))}: mains on this board. Its holes and copper are too "
+            "close together for that. Keep mains off the board, in a closed, certified supply",
+            pins=sorted(keys),
+            holes=sorted({label(board.present[k]) for k in keys}),
+            net=name if name in board.nets else None,
+        )
+        for name, keys in sorted(here.items())
+    ]
+
+
 def _connectors(board: Board) -> list[Result]:
     out = []
     for connector in board.layout.connectors:
@@ -718,6 +747,7 @@ def check(board: Board) -> Checked:
     users = _users(board)
     connections, links = _connections(board)
     results = [
+        *_mains(board),
         *_footprints(board),
         *_physical(board, users),
         *connections,

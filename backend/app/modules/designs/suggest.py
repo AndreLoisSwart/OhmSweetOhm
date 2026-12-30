@@ -28,6 +28,7 @@ NOT_SUGGESTED = {
     PinKind.ENABLE: "enable pins depend on the circuit: wire it by hand",
     PinKind.RESET: "reset pins are usually left unwired or go to a button",
     PinKind.NC: "not connected",
+    PinKind.AC: "it's AC: never wire it to a board; wire it by hand to other AC pins",
     PinKind.OTHER: "no rule for this pin: wire it by hand",
 }
 

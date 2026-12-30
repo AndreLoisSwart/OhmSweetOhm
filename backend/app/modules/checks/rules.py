@@ -144,6 +144,91 @@ def undervoltage_supply(ctx: Context) -> Iterator[CheckResult]:
                 )
 
 
+# AC pins on one net may differ by this much of the higher one: 230 V and 240 V are the
+# same mains, 120 V and 230 V aren't.
+AC_TOLERANCE = 0.15
+
+
+@rule
+def ac_mixed(ctx: Context) -> Iterator[CheckResult]:
+    # One error per net. Passive parts (a fuse) and `other` pins (a relay's contacts, a
+    # terminal block) may carry AC, unless the pin has a voltage of its own: that's DC.
+    for net in ctx.nets:
+        ac = net.of_kind(PinKind.AC)
+        wrong = [
+            p
+            for p in net.pins
+            if p.kind not in (PinKind.AC, PinKind.NC)
+            and not (p.kind == PinKind.OTHER and p.pin.voltage is None)
+            and p.part.kind != PartKind.PASSIVE
+        ]
+        if ac and wrong:
+            yield CheckResult(
+                id="ac_mixed",
+                severity=Severity.ERROR,
+                message=(
+                    f"{ac[0].key} is AC, but it's wired to {', '.join(p.key for p in wrong)}. "
+                    "AC goes only to AC pins: a supply or rectifier has to come first"
+                ),
+                pins=[p.key for p in (*ac, *wrong)],
+                net=net.name,
+            )
+
+
+@rule
+def ac_short(ctx: Context) -> Iterator[CheckResult]:
+    # Two AC pins of one part (its live and neutral) on one net. Tied pins are one point.
+    for net in ctx.nets:
+        for a, b in combinations(net.of_kind(PinKind.AC), 2):
+            if a.placement is b.placement and not (a.pin.tie and a.pin.tie == b.pin.tie):
+                yield CheckResult(
+                    id="ac_short",
+                    severity=Severity.ERROR,
+                    message=f"{a.key} and {b.key} are wired together, which shorts the AC",
+                    pins=[a.key, b.key],
+                    net=net.name,
+                )
+
+
+@rule
+def ac_voltage(ctx: Context) -> Iterator[CheckResult]:
+    for net in ctx.nets:
+        rated = [p for p in net.of_kind(PinKind.AC) if p.pin.voltage]
+        for a, b in combinations(rated, 2):
+            high = max(a.pin.voltage, b.pin.voltage)
+            if (
+                a.placement is not b.placement
+                and abs(a.pin.voltage - b.pin.voltage) > high * AC_TOLERANCE
+            ):
+                yield CheckResult(
+                    id="ac_voltage",
+                    severity=Severity.ERROR,
+                    message=(
+                        f"{a.key} ({volts(a.pin.voltage)} AC) and {b.key} "
+                        f"({volts(b.pin.voltage)} AC) are wired together"
+                    ),
+                    pins=[a.key, b.key],
+                    net=net.name,
+                )
+
+
+@rule
+def mains(ctx: Context) -> Iterator[CheckResult]:
+    # Once per design: the other checks passing says nothing about mains safety.
+    pins = [p for p in ctx.pins.values() if p.pin.is_mains]
+    if pins:
+        yield CheckResult(
+            id="mains",
+            severity=Severity.WARNING,
+            message=(
+                f"{', '.join(p.key for p in pins)}: mains voltage can kill (an AC pin with no "
+                "voltage counts as mains). These checks don't cover spacing, insulation, fuses "
+                "or earthing. A closed, certified supply is safer"
+            ),
+            pins=[p.key for p in pins],
+        )
+
+
 @rule
 def no_ground(ctx: Context) -> Iterator[CheckResult]:
     for placement in ctx.design.placements:

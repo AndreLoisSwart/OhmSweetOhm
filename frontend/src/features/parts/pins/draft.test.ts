@@ -68,12 +68,25 @@ describe('pinErrors', () => {
     ]
     const errors = pinErrors(pins)
     expect(new Set(errors.keys())).toEqual(new Set(pins.slice(0, 5).map((p) => p.key)))
-    expect(errors.get(pins[4].key)).toMatch(/GND2/)
+    expect(errors.get(pins[4].key)).toMatchObject({
+      field: 'name',
+      message: expect.stringMatching(/GND2/),
+    })
   })
 
   it('checks voltages', () => {
     expect(pinErrors([{ ...newPin('VIN', 'left'), voltage: 0 }]).size).toBe(1)
     expect(pinErrors([{ ...newPin('VIN', 'left'), voltage: 3.3 }]).size).toBe(0)
+  })
+
+  it('allows mains on AC pins only, and marks the voltage', () => {
+    const pin = { ...newPin('VIN', 'left'), voltage: 230 }
+    expect(pinErrors([pin]).get(pin.key)).toMatchObject({
+      field: 'voltage',
+      message: expect.stringMatching(/kind AC/),
+    })
+    expect(pinErrors([{ ...pin, kind: 'ac' }]).size).toBe(0)
+    expect(pinErrors([{ ...pin, kind: 'ac', voltage: 400 }]).size).toBe(1)
   })
 })
 
@@ -92,6 +105,10 @@ describe('guessKind', () => {
     ['EN', 'enable'],
     ['RST', 'reset'],
     ['A0', 'analog'],
+    ['ACL', 'ac'],
+    ['ac_n', 'ac'],
+    ['AC1', 'ac'],
+    ['ACK', 'gpio'],
     ['GPIO21', 'gpio'],
     ['D5', 'gpio'],
   ])('%s is %s', (name, kind) => expect(guessKind(name)).toBe(kind))
@@ -123,6 +140,6 @@ describe('code names', () => {
     const pin = { ...newPin('IO7', 'left'), code_name: ' LED ' }
     expect(toPinsIn([pin])[0].code_name).toBe('LED')
     expect(toPinsIn([{ ...pin, code_name: ' ' }])[0].code_name).toBeNull()
-    expect(pinErrors([{ ...pin, code_name: 'a b' }]).get(pin.key)).toMatch(/Code name/)
+    expect(pinErrors([{ ...pin, code_name: 'a b' }]).get(pin.key)?.field).toBe('code_name')
   })
 })

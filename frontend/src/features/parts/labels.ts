@@ -48,6 +48,7 @@ export const PLATFORM_LABELS: Record<Platform, string> = {
 export const PIN_KINDS: PinKind[] = [
   'power_out',
   'power_in',
+  'ac',
   'ground',
   'gpio',
   'analog',
@@ -68,6 +69,7 @@ export const PIN_KINDS: PinKind[] = [
 export const PIN_KIND_LABELS: Record<PinKind, string> = {
   power_out: 'Power out',
   power_in: 'Power in',
+  ac: 'AC',
   ground: 'Ground',
   gpio: 'GPIO',
   analog: 'Analog',

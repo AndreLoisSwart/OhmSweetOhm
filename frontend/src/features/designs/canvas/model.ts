@@ -223,8 +223,11 @@ export function describeNet(design: DesignDetail, net: NetOut): { title: string;
       }
     case 'ground':
       return { title: `${net.name} (ground)`, detail: listed(net.pins) }
-    default:
-      return { title: `Net ${net.name}`, detail: listed(net.pins) }
+    default: {
+      const pins = pinsByKey(design)
+      const ac = net.pins.some((k) => pins.get(k)?.kind === 'ac')
+      return { title: ac ? `${net.name} (AC)` : `Net ${net.name}`, detail: listed(net.pins) }
+    }
   }
 }
 

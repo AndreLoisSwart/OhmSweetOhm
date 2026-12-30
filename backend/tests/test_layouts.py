@@ -1203,3 +1203,42 @@ def test_top_jumper_end_in_a_socket_hole_is_reported_once(api, library):
     layout = ok(api.post(f"/api/layouts/{layout['id']}/jumpers", json=body))
     assert "jumper_hole_taken" in check_ids(layout)
     assert "top_jumper_blocked" not in check_ids(layout)
+
+
+# Mains -----------------------------------------------------------------------------------
+
+
+def _ac_part(api, name, voltage):
+    pins = [
+        {"name": n, "kind": "ac", "side": "left", "voltage": voltage, "x_mm": 0, "y_mm": y}
+        for n, y in (("L", 0), ("N", 10.16))
+    ]
+    res = api.post("/api/parts", json={"name": name, "kind": "power", "pins": pins})
+    assert res.status_code == 201, res.text
+    return res.json()
+
+
+@pytest.mark.parametrize(("voltage", "fires"), [(230, True), (None, True), (12, False)])
+def test_mains_on_board(api, voltage, fires):
+    library = {"tr": _ac_part(api, "tr", voltage)}
+    design = design_with(api, library, {"tr": "tr"})
+    layout = new_layout(api, design)
+    assert "mains_on_board" not in check_ids(layout)  # not on the board yet
+    layout = place(api, layout, design, tr=(3, 5))
+    assert ("mains_on_board" in check_ids(layout, "error")) == fires
+    layout = place(api, layout, design, tr=None)
+    assert "mains_on_board" not in check_ids(layout)
+
+
+def test_mains_reaching_a_relay_on_the_board(api, library):
+    library["plug"] = _ac_part(api, "plug", 230)
+    relay = next(name for name in library if "relay" in name.lower())
+    pins = [
+        {**{k: v for k, v in pin.items() if k != "default_code_name"}, "x_mm": 0, "y_mm": i * 5.08}
+        for i, pin in enumerate(api.get(f"/api/parts/{library[relay]['id']}").json()["pins"])
+    ]
+    ok(api.put(f"/api/parts/{library[relay]['id']}/pins", json={"pins": pins}))
+    design = design_with(api, library, {"plug": "plug", "rel": relay}, [("plug.L", "rel.COM")])
+    layout = place(api, new_layout(api, design), design, plug=None, rel=(3, 5))
+    [found] = [c for c in layout["checks"] if c["id"] == "mains_on_board"]
+    assert found["pins"] == ["rel.COM"]

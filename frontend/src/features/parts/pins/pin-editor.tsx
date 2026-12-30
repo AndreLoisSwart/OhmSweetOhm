@@ -40,6 +40,7 @@ import {
   defaultCodeName,
   fromPins,
   newPin,
+  type PinError,
   pinErrors,
   toPinsIn,
   withPositions,
@@ -116,7 +117,7 @@ function PinDetails({ pin, onChange }: { pin: DraftPin; onChange: Change }) {
         <div className="grid grid-cols-2 gap-4">
           <CheckList<PinKind>
             legend="Also works as"
-            options={PIN_KINDS.filter((k) => k !== pin.kind && k !== 'nc')}
+            options={PIN_KINDS.filter((k) => k !== pin.kind && k !== 'nc' && k !== 'ac')}
             labels={PIN_KIND_LABELS}
             value={pin.functions}
             onChange={(functions) => onChange(pin.key, { functions })}
@@ -173,7 +174,7 @@ function PinRow({
   onRemove,
 }: {
   pin: DraftPin
-  error?: string
+  error?: PinError
   onChange: Change
   onMove: (key: string, side: PinSide) => void
   onRemove: (key: string) => void
@@ -218,8 +219,8 @@ function PinRow({
           value={pin.name}
           onChange={(e) => onChange(pin.key, { name: e.target.value })}
           aria-label="Pin name"
-          aria-invalid={Boolean(error)}
-          title={error}
+          aria-invalid={error?.field === 'name' || undefined}
+          title={error?.field === 'name' ? error.message : undefined}
           placeholder="Name"
           className="w-24 font-mono sm:w-28"
         />
@@ -252,7 +253,8 @@ function PinRow({
           }
           aria-label={`Voltage of ${label}`}
           placeholder="V"
-          title="What a power pin supplies or needs; the most a signal pin accepts. Empty: the part's logic voltage."
+          aria-invalid={error?.field === 'voltage' || undefined}
+          title="What a power pin supplies or needs; the most a signal pin accepts; an AC pin's voltage (RMS). Empty: the part's logic voltage, or for AC, taken as mains."
           className="hidden w-16 md:block"
         />
         <div className="w-0 min-w-0 flex-1">
@@ -279,7 +281,7 @@ function PinRow({
           <Trash2 />
         </Button>
       </div>
-      {error && <p className="mt-0.5 ml-12 text-xs text-destructive">{error}</p>}
+      {error && <p className="mt-0.5 ml-12 text-xs text-destructive">{error.message}</p>}
     </li>
   )
 }
@@ -296,7 +298,7 @@ function SideSection({
 }: {
   side: PinSide
   pins: DraftPin[]
-  errors: Map<string, string>
+  errors: Map<string, PinError>
   onChange: Change
   onMove: (key: string, side: PinSide) => void
   onRemove: (key: string) => void

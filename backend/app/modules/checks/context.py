@@ -34,7 +34,11 @@ class CPin:
 
     @property
     def is_signal(self) -> bool:
-        return self.kind not in POWER and self.kind not in (PinKind.GROUND, PinKind.NC)
+        return self.kind not in POWER and self.kind not in (
+            PinKind.GROUND,
+            PinKind.AC,
+            PinKind.NC,
+        )
 
     @property
     def drive_v(self) -> float | None:

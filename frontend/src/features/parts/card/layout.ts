@@ -154,6 +154,7 @@ const isPower = (k: PinKind) => k === 'power_out' || k === 'power_in'
 export function pinColorGroup(kind: PinKind): string {
   if (isPower(kind)) return 'power'
   if (kind === 'ground') return 'ground'
+  if (kind === 'ac') return 'ac'
   if (kind.startsWith('i2c')) return 'i2c'
   if (kind.startsWith('spi')) return 'spi'
   if (kind.startsWith('uart')) return 'uart'
