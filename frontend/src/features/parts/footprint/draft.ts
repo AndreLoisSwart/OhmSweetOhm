@@ -128,3 +128,27 @@ export function onGrid(x: number, y: number, origin: { x: number; y: number }): 
   }
   return !off(x - origin.x) && !off(y - origin.y)
 }
+
+/** The preview's label size, and the width of one of its monospaced characters. */
+export const LABEL_MM = 0.95
+const CHAR_MM = LABEL_MM * 0.62
+
+/**
+ * Which side of its hole each name goes in the preview: right, or left when it would run
+ * past the right edge and fits on the left. When neither fits, the view is widened.
+ * gap: from the hole's middle to the text.
+ */
+export function placeLabels(
+  labels: { x: number; name: string; gap: number }[],
+  view: { min: number; max: number },
+): { left: boolean[]; min: number; max: number } {
+  let { max } = view
+  const left = labels.map(({ x, name, gap }) => {
+    const reach = gap + name.length * CHAR_MM
+    if (x + reach <= view.max) return false
+    if (x - reach >= view.min) return true
+    max = Math.max(max, x + reach + 0.3)
+    return false
+  })
+  return { left, min: view.min, max }
+}

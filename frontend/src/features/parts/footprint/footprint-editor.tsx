@@ -12,14 +12,18 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { pinColor } from '@/features/parts/card/pin-style'
+import { PIN_SIDE_LABELS, PIN_SIDES } from '@/features/parts/labels'
+import { sortBySide } from '@/features/parts/pins/draft'
 import { cn } from '@/lib/utils'
 import {
   type FootprintDraft,
   fromPart,
+  LABEL_MM,
   onGrid,
   PITCH_MM,
   type Parsed,
   parse,
+  placeLabels,
   within,
   toFootprintIn,
   withGenerated,
@@ -67,9 +71,15 @@ function FootprintPreview({ part, parsed }: { part: PartDetail; parsed: Parsed }
   const pad = PITCH_MM
   const minX = Math.min(...xs) - pad
   const minY = Math.min(...ys) - pad
-  const w = Math.max(...xs) + pad - minX
   const h = Math.max(...ys) + pad - minY
   const origin = holes[0] ?? { x: 0, y: 0 }
+  const marks = holes.map((hole) => {
+    const off = !onGrid(hole.x, hole.y, origin)
+    const out = body !== null && !within(hole, body)
+    return { ...hole, off, out, gap: off && out ? 1.8 : off || out ? 1.5 : 1.1 }
+  })
+  const labels = placeLabels(marks, { min: minX, max: Math.max(...xs) + pad })
+  const w = labels.max - minX
   const first = holes[0]?.pinId
   // The protoboard's holes, lined up with the first pin.
   const grid: [number, number][] = []
@@ -77,8 +87,8 @@ function FootprintPreview({ part, parsed }: { part: PartDetail; parsed: Parsed }
   const startY = origin.y + Math.ceil((minY - origin.y) / PITCH_MM) * PITCH_MM
   for (let x = startX; x <= minX + w; x += PITCH_MM)
     for (let y = startY; y <= minY + h; y += PITCH_MM) grid.push([x, y])
-  const offGrid = holes.filter((hole) => !onGrid(hole.x, hole.y, origin))
-  const outside = body ? holes.filter((hole) => !within(hole, body)) : []
+  const offGrid = marks.filter((hole) => hole.off)
+  const outside = marks.filter((hole) => hole.out)
 
   return (
     <figure className="grid gap-2">
@@ -109,9 +119,9 @@ function FootprintPreview({ part, parsed }: { part: PartDetail; parsed: Parsed }
             strokeDasharray="6 4"
           />
         )}
-        {holes.map((hole) => {
-          const off = !onGrid(hole.x, hole.y, origin)
-          const out = body !== null && !within(hole, body)
+        {marks.map((hole, i) => {
+          const { off, out, gap } = hole
+          const left = labels.left[i]
           return (
             <g key={hole.pinId}>
               {off && (
@@ -146,9 +156,10 @@ function FootprintPreview({ part, parsed }: { part: PartDetail; parsed: Parsed }
                 strokeWidth={2}
               />
               <text
-                x={(hole.x + (off && out ? 1.8 : off || out ? 1.5 : 1.1)) * PX}
+                x={(hole.x + (left ? -gap : gap)) * PX}
+                textAnchor={left ? 'end' : 'start'}
                 y={hole.y * PX + 0.35 * PX}
-                fontSize={0.95 * PX}
+                fontSize={LABEL_MM * PX}
                 className="fill-foreground font-mono"
               >
                 {hole.name}
@@ -234,6 +245,15 @@ export function FootprintEditor({
   const setBody = (change: Partial<FootprintDraft['body']>) =>
     setDraft((d) => ({ ...d, body: { ...d.body, ...change } }))
 
+  // Listed by the side the pin is on, as in the pin editor. Where its hole goes is up to
+  // x and y alone.
+  const holeOf = new Map(draft.holes.map((h) => [h.pinId, h]))
+  const ordered = sortBySide(part.pins).filter((p) => holeOf.has(p.id))
+  const sides = PIN_SIDES.map((side) => ({
+    side,
+    pins: ordered.filter((p) => p.side === side),
+  })).filter(({ pins }) => pins.length > 0)
+
   if (!part.pins.length) return <p className="text-sm text-muted-foreground">Add the pins first.</p>
 
   return (
@@ -296,37 +316,48 @@ export function FootprintEditor({
             x is the distance to the right, y the distance down, seen from above and from the same
             0, 0 as the outline.
           </p>
-          <ul className="grid gap-1 sm:grid-cols-2">
-            {draft.holes.map((hole) => {
-              const error = parsed.errors.get(hole.pinId)
-              return (
-                <li key={hole.pinId} className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="w-20 truncate font-mono" title={hole.name}>
-                    {hole.name}
-                  </span>
-                  <label className="flex items-center gap-1 font-mono">
-                    x
-                    <MmInput
-                      value={hole.x}
-                      onChange={(x) => setHole(hole.pinId, { x })}
-                      label={`${hole.name} x`}
-                      invalid={!!error}
-                    />
-                  </label>
-                  <label className="flex items-center gap-1 font-mono">
-                    y
-                    <MmInput
-                      value={hole.y}
-                      onChange={(y) => setHole(hole.pinId, { y })}
-                      label={`${hole.name} y`}
-                      invalid={!!error}
-                    />
-                  </label>
-                  {error && <span className="basis-full text-destructive">{error}</span>}
-                </li>
-              )
-            })}
-          </ul>
+          <div className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-2">
+            {sides.map(({ side, pins }) => (
+              <section key={side} className={cn(side === 'right' && 'sm:col-start-2')}>
+                <h4 className="mb-1 text-xs font-medium text-muted-foreground">
+                  {PIN_SIDE_LABELS[side]} side
+                </h4>
+                <ul className="grid gap-1">
+                  {pins
+                    .map(({ id }) => holeOf.get(id)!)
+                    .map((hole) => {
+                      const error = parsed.errors.get(hole.pinId)
+                      return (
+                        <li key={hole.pinId} className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="w-20 truncate font-mono" title={hole.name}>
+                            {hole.name}
+                          </span>
+                          <label className="flex items-center gap-1 font-mono">
+                            x
+                            <MmInput
+                              value={hole.x}
+                              onChange={(x) => setHole(hole.pinId, { x })}
+                              label={`${hole.name} x`}
+                              invalid={!!error}
+                            />
+                          </label>
+                          <label className="flex items-center gap-1 font-mono">
+                            y
+                            <MmInput
+                              value={hole.y}
+                              onChange={(y) => setHole(hole.pinId, { y })}
+                              label={`${hole.name} y`}
+                              invalid={!!error}
+                            />
+                          </label>
+                          {error && <span className="basis-full text-destructive">{error}</span>}
+                        </li>
+                      )
+                    })}
+                </ul>
+              </section>
+            ))}
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background/95 p-2">

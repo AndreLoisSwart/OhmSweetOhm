@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PinOut } from '@/api/generated/model'
-import { fromPart, onGrid, parse, toFootprintIn, withGenerated } from './draft'
+import { fromPart, onGrid, parse, placeLabels, toFootprintIn, withGenerated } from './draft'
 
 const pin = (id: number, name: string, x: number | null = null, y: number | null = null) =>
   ({ id, name, x_mm: x, y_mm: y }) as PinOut
@@ -71,5 +71,21 @@ describe('footprint draft', () => {
     expect(onGrid(22.86, 35.56, origin)).toBe(true)
     expect(onGrid(6.5, 0, origin)).toBe(false)
     expect(onGrid(3.54, 1, { x: 1, y: 1 })).toBe(true)
+  })
+})
+
+describe('preview labels', () => {
+  const label = (x: number, name: string) => ({ x, name, gap: 1.1 })
+
+  it('go left only where they would run past the right edge', () => {
+    const view = { min: -2.54, max: 30.48 }
+    const placed = placeLabels([label(0, 'ACL'), label(27.94, 'V+'), label(27.94, 'GND')], view)
+    expect(placed).toEqual({ left: [false, false, true], ...view })
+  })
+
+  it('widen the view when a name fits on neither side', () => {
+    const placed = placeLabels([label(0, 'LONG_NAME')], { min: -2.54, max: 2.54 })
+    expect(placed.left).toEqual([false])
+    expect(placed.max).toBeGreaterThan(6)
   })
 })
