@@ -36,6 +36,10 @@ def fill(client) -> None:
     tag = send("POST", "/tags", {"name": "garden"})
     send("PATCH", f"/parts/{sensor['id']}", {"notes_md": "Bought in 2026", "tag_ids": [tag["id"]]})
 
+    windings = [("L", "left", 230), ("N", "left", 230), ("S1", "right", 12), ("S2", "right", 12)]
+    pins = [{"name": n, "kind": "ac", "side": side, "voltage": v} for n, side, v in windings]
+    send("POST", "/parts", {"name": "Transformer", "kind": "power", "pins": pins})
+
     body = {"name": "Weather station", "description_md": "Zoë's 5 °C test", "tag_ids": [tag["id"]]}
     design = f"/designs/{send('POST', '/designs', body)['id']}"
     placed = [
